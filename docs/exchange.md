@@ -1,6 +1,6 @@
 # Customer exchange
 
-The signed-in exchange screen is `/exchange`. Older links to `/dashboard` open that same screen. Submitting an exchange still saves an `exchange_requests` row. The Naira payment image receipt is still uploaded on that form and stored on the request as `receipts`. This change does not remove that step.
+The signed-in exchange screen is `/exchange`. Older links to `/dashboard` open that same screen. Submitting an exchange still saves an `exchange_requests` row. The Naira payment image receipt is uploaded on that form and stored on the request as `receipts`. A receipt file is required before submit.
 
 Naira account details are hidden when the form opens. They appear only after the customer presses **Request Naira account**. The screen then shows one company account for that exchange. The other company accounts stay hidden.
 
@@ -8,7 +8,7 @@ Naira account details are hidden when the form opens. They appear only after the
 
 The button calls `request_exchange_naira_account` with a transaction id kept in this browser tab. Before that call succeeds, the form does not show a bank name, account name, or account number, and it does not list the company accounts.
 
-A successful call shows that one account: bank name, account name, and account number. The customer can copy the number, upload the Naira payment receipt, and submit as before.
+A successful call shows that one account: bank name, account name, and account number. The customer can copy the number, upload the Naira payment receipt, and submit once the receipt and RMB receiving details are filled in. Requesting the Naira account is still optional for submit.
 
 If no active company account exists, the screen says so and still shows no account. If the database function is not installed yet, the details stay hidden. The form does not substitute placeholder account numbers.
 
@@ -30,8 +30,19 @@ After an exchange is submitted, that customer's own `exchange_requests` row appe
 
 The exchange and packing queries read columns that exist today (`created_at`, not `updated_at`) and are limited to the signed-in user.
 
+## Required before submit
+
+The form does not create or send an exchange request unless both of these are present:
+
+- Proof of payment: a receipt file that finished uploading. An empty file chooser does not count. The stored value is `exchange_requests.receipts`.
+- RMB receiving details: bank or wallet name, recipient name, and account or wallet number, saved as `bank_name`, `recipient_name`, and `rmb_account_number`. The form has no payout-method choice, so those three fields are required together. The QR upload stays optional and does not replace them.
+
+If either is missing, the customer stays on the form. Each missing item gets a message next to that field, and focus moves to the first one. Nothing is inserted.
+
+Run `supabase/exchange_request_requires_receipt_and_rmb.sql` once, by hand, in the SQL editor. It blocks a new `exchange_requests` insert that fails the same checks. It does not rewrite existing rows or change status updates. Until that file is applied, the form still blocks incomplete submits, but a direct insert can still save one. This repository does not apply that file.
+
 ## SQL
 
 Run `supabase/exchange_naira_assignment.sql` once, by hand, in the SQL editor for project `qslfgnrivaacfwsojjhh`. This repository does not apply that file. No production env var, secret, webhook, or live config is changed.
 
-Until the file is applied, requesting an account leaves the details hidden, and submitting an exchange still works, including the receipt upload.
+Until that Naira file is applied, requesting an account leaves the details hidden. Receipt upload stays on the form. Submitting still requires proof of payment and the RMB receiving details above.
