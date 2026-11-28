@@ -2,10 +2,12 @@
  * One company Naira account per exchange transaction.
  * The browser never receives the pool. Supabase function
  * request_exchange_naira_account picks and stores the account.
+ * replace_exchange_naira_account stores a different active account on that same row.
  */
 
 export const EXCHANGE_NAIRA_TRANSACTION_STORAGE_KEY = 'koolmovez.exchange.nairaTransaction';
 export const REQUEST_EXCHANGE_NAIRA_ACCOUNT_RPC = 'request_exchange_naira_account';
+export const REPLACE_EXCHANGE_NAIRA_ACCOUNT_RPC = 'replace_exchange_naira_account';
 export const ATTACH_EXCHANGE_NAIRA_ACCOUNT_RPC = 'attach_exchange_naira_account';
 
 const TRANSACTION_KEY_PATTERN =
@@ -18,6 +20,15 @@ export type NairaAccountView = {
 };
 
 export type NairaAccountPhase = 'idle' | 'loading' | 'ready' | 'empty' | 'unavailable';
+
+/** Replacement stays on the revealed account. It never clears that account. */
+export type NairaAccountSwitchPhase = 'idle' | 'switching' | 'no_other' | 'unavailable';
+
+export type NairaReplaceOutcome =
+  | { status: 'ready'; account: NairaAccountView }
+  | { status: 'no_other' }
+  | { status: 'unavailable' }
+  | { status: 'invalid' };
 
 export type NairaRevealOutcome =
   | { status: 'ready'; account: NairaAccountView }
@@ -157,6 +168,32 @@ export async function requestExchangeNairaAccount(
       p_transaction_key: transactionKey,
     });
     if (error) return outcomeFromAccountError(error);
+    const account = readSingleNairaAccount(data);
+    if (!account) return { status: 'unavailable' };
+    return { status: 'ready', account };
+  } catch {
+    return { status: 'unavailable' };
+  }
+}
+
+export function outcomeFromReplaceError(error: { message?: string; code?: string } | null): NairaReplaceOutcome {
+  const message = `${error?.code ?? ''} ${error?.message ?? ''}`;
+  if (message.includes('no_other_naira_account')) return { status: 'no_other' };
+  if (message.includes('invalid_transaction')) return { status: 'invalid' };
+  return { status: 'unavailable' };
+}
+
+/** Asks the server to store a different account on this same transaction. */
+export async function replaceExchangeNairaAccount(
+  rpc: NairaAccountRpc,
+  transactionKey: string,
+): Promise<NairaReplaceOutcome> {
+  if (!isTransactionKey(transactionKey)) return { status: 'invalid' };
+  try {
+    const { data, error } = await rpc(REPLACE_EXCHANGE_NAIRA_ACCOUNT_RPC, {
+      p_transaction_key: transactionKey,
+    });
+    if (error) return outcomeFromReplaceError(error);
     const account = readSingleNairaAccount(data);
     if (!account) return { status: 'unavailable' };
     return { status: 'ready', account };

@@ -11,23 +11,36 @@ import UserDashboard from './UserDashboard';
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const { calls, inserts, rpc } = vi.hoisted(() => ({
-  calls: [] as string[],
-  inserts: [] as unknown[],
-  rpc: vi.fn(async (name: string, args: Record<string, string>) => {
+const { calls, inserts, rpc, poolState } = vi.hoisted(() => {
+  const calls: string[] = [];
+  const inserts: unknown[] = [];
+  const poolState = {
+    assignedIndex: 0,
+    onlyOne: false,
+    accounts: [
+      { bank_name: 'Shown Bank', account_name: 'KoolMovez Collections', account_number: '1111222233' },
+      { bank_name: 'Other Bank', account_name: 'Other Collections', account_number: '2222333344' },
+    ],
+  };
+  const decoy = { bank_name: 'Hidden Bank', account_name: 'Hidden Collections', account_number: '9999888877' };
+  const rpc = vi.fn(async (name: string, args: Record<string, string>) => {
     calls.push(`rpc:${name}:${args.p_transaction_key ?? ''}:${args.p_reference ?? ''}`);
     if (name === 'request_exchange_naira_account') {
-      return {
-        data: [
-          { bank_name: 'Shown Bank', account_name: 'KoolMovez Collections', account_number: '1111222233' },
-          { bank_name: 'Hidden Bank', account_name: 'Other Collections', account_number: '9999888877' },
-        ],
-        error: null,
-      };
+      const current = poolState.accounts[poolState.assignedIndex] ?? poolState.accounts[0];
+      return { data: [current, decoy], error: null };
+    }
+    if (name === 'replace_exchange_naira_account') {
+      if (poolState.onlyOne) {
+        return { data: null, error: { message: 'no_other_naira_account' } };
+      }
+      const nextIndex = poolState.assignedIndex === 0 ? 1 : 0;
+      poolState.assignedIndex = nextIndex;
+      return { data: [poolState.accounts[nextIndex]], error: null };
     }
     return { data: null, error: null };
-  }),
-}));
+  });
+  return { calls, inserts, rpc, poolState };
+});
 
 vi.mock('../lib/supabaseClient', () => {
   const builder = (table: string) => {
@@ -148,10 +161,29 @@ async function renderDashboard() {
   await flush();
 }
 
+function transactionKeyFrom(prefix: string) {
+  const call = calls.find((entry) => entry.startsWith(prefix));
+  return call?.split(':')[2] ?? '';
+}
+
+async function clickTestId(id: string) {
+  const button = container?.querySelector(`[data-testid="${id}"]`) as HTMLButtonElement;
+  await act(async () => {
+    button.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  });
+  await flush();
+}
+
+async function revealAccount() {
+  await clickTestId('request-naira-account');
+}
+
 beforeEach(() => {
   calls.length = 0;
   inserts.length = 0;
   rpc.mockClear();
+  poolState.assignedIndex = 0;
+  poolState.onlyOne = false;
   sessionStorage.clear();
   vi.stubGlobal('alert', vi.fn());
 });
@@ -176,6 +208,7 @@ describe('customer exchange Naira account', () => {
     expect(container?.textContent).not.toContain('Dashboard');
     expect(container?.textContent).toContain('Upload Proof of Payment');
     expect(container?.textContent).toContain('Request Naira account');
+    expect(container?.querySelector('[data-testid="request-another-naira-account"]')).toBeNull();
     expect(container?.querySelector('[data-testid="naira-account-number"]')).toBeNull();
     expect(container?.textContent).not.toContain('1111222233');
     expect(container?.textContent).not.toContain('9999888877');
@@ -237,6 +270,118 @@ describe('customer exchange Naira account', () => {
     expect(container?.querySelector('[data-testid="naira-account-number"]')?.textContent).toBe('1111222233');
     expect(container?.textContent).not.toContain('9999888877');
     expect(calls.some((call) => call.startsWith(`rpc:request_exchange_naira_account:${transactionKey}:`))).toBe(true);
+    expect(calls.some((call) => call.startsWith('rpc:replace_exchange_naira_account'))).toBe(false);
+  });
+
+  it('does not switch to another account until the customer confirms', async () => {
+    await renderDashboard();
+    await revealAccount();
+    const transactionKey = transactionKeyFrom('rpc:request_exchange_naira_account:');
+    await clickTestId('request-another-naira-account');
+
+    expect(container?.textContent).toContain('already paid the account on screen');
+    expect(container?.querySelector('[data-testid="naira-account-number"]')?.textContent).toBe('1111222233');
+    expect(calls.some((call) => call.startsWith('rpc:replace_exchange_naira_account'))).toBe(false);
+
+    await clickTestId('cancel-another-naira-account');
+    expect(container?.querySelector('[data-testid="naira-account-number"]')?.textContent).toBe('1111222233');
+    expect(container?.textContent).not.toContain('2222333344');
+    expect(calls.some((call) => call.startsWith('rpc:replace_exchange_naira_account'))).toBe(false);
+    expect(transactionKeyFrom('rpc:request_exchange_naira_account:')).toBe(transactionKey);
+  });
+
+  it('stores a different account for the same transaction and keeps it after refresh', async () => {
+    await renderDashboard();
+    await revealAccount();
+    const transactionKey = transactionKeyFrom('rpc:request_exchange_naira_account:');
+    await clickTestId('request-another-naira-account');
+    await clickTestId('confirm-another-naira-account');
+
+    expect(transactionKeyFrom('rpc:replace_exchange_naira_account:')).toBe(transactionKey);
+    expect(container?.querySelector('[data-testid="naira-account-number"]')?.textContent).toBe('2222333344');
+    expect(container?.textContent).toContain('Other Bank');
+    expect(container?.textContent).not.toContain('1111222233');
+    expect(container?.textContent).not.toContain('9999888877');
+    expect(container?.querySelector('[data-testid="naira-payment-guidance"]')?.textContent).toContain('2222333344');
+    expect(container?.querySelector('[data-testid="naira-payment-guidance"]')?.textContent).toContain('Upload the payment receipt for that account');
+    const stored = JSON.parse(sessionStorage.getItem('koolmovez.exchange.nairaTransaction') ?? '{}') as {
+      transactionKey?: string;
+      revealed?: boolean;
+    };
+    expect(stored).toEqual({ transactionKey, revealed: true });
+
+    if (root) {
+      const mounted = root;
+      await act(async () => mounted.unmount());
+    }
+    container?.remove();
+    root = null;
+    calls.length = 0;
+    await renderDashboard();
+    await flush();
+
+    expect(container?.querySelector('[data-testid="naira-account-number"]')?.textContent).toBe('2222333344');
+    expect(container?.textContent).not.toContain('1111222233');
+    expect(container?.querySelector('[data-testid="naira-payment-guidance"]')?.textContent).toContain('2222333344');
+    expect(calls.some((call) => call.startsWith(`rpc:request_exchange_naira_account:${transactionKey}:`))).toBe(true);
+    expect(calls.some((call) => call.startsWith('rpc:replace_exchange_naira_account'))).toBe(false);
+  });
+
+  it('keeps the current account and asks the customer to contact support when no other account is available', async () => {
+    poolState.onlyOne = true;
+    await renderDashboard();
+    await revealAccount();
+    await clickTestId('request-another-naira-account');
+    await clickTestId('confirm-another-naira-account');
+
+    expect(calls.some((call) => call.startsWith('rpc:replace_exchange_naira_account'))).toBe(true);
+    expect(poolState.assignedIndex).toBe(0);
+    expect(container?.querySelector('[data-testid="naira-account-number"]')?.textContent).toBe('1111222233');
+    expect(container?.textContent).not.toContain('2222333344');
+    expect(container?.textContent).toContain('No other company Naira account is available');
+    expect(container?.textContent).toContain('Contact support');
+    expect(container?.textContent).toContain('This account is unchanged');
+    expect(container?.querySelector('[data-testid="naira-payment-guidance"]')?.textContent).toContain('1111222233');
+  });
+
+  it('starts a new transaction after a successful submit', async () => {
+    await renderDashboard();
+    await revealAccount();
+    const firstKey = transactionKeyFrom('rpc:request_exchange_naira_account:');
+    expect(JSON.parse(sessionStorage.getItem('koolmovez.exchange.nairaTransaction') ?? '{}')).toEqual({
+      transactionKey: firstKey,
+      revealed: true,
+    });
+
+    const fileInput = container?.querySelector('#exchange-payment-proof') as HTMLInputElement;
+    await chooseFile(fileInput, new File(['png'], 'naira-receipt.png', { type: 'image/png' }));
+    await setAmount(container as HTMLElement);
+    await fillReceiving(container as HTMLElement);
+    await submitForm(container as HTMLElement);
+
+    const stored = JSON.parse(sessionStorage.getItem('koolmovez.exchange.nairaTransaction') ?? '{}') as {
+      transactionKey: string;
+      revealed: boolean;
+    };
+    expect(stored.revealed).toBe(false);
+    expect(stored.transactionKey).not.toBe(firstKey);
+    expect(stored.transactionKey).toMatch(/^[0-9a-fA-F-]{36}$/);
+
+    const newExchange = [...(container?.querySelectorAll('button') ?? [])].find((button) =>
+      button.textContent?.includes('New Exchange'),
+    ) as HTMLButtonElement;
+    await act(async () => {
+      newExchange.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    await flush();
+
+    expect(container?.querySelector('[data-testid="naira-account-number"]')).toBeNull();
+    expect(container?.querySelector('[data-testid="request-another-naira-account"]')).toBeNull();
+    expect(container?.textContent).toContain('Request Naira account');
+    await clickTestId('request-naira-account');
+    const requestCalls = calls.filter((call) => call.startsWith('rpc:request_exchange_naira_account:'));
+    expect(requestCalls.at(-1)?.split(':')[2]).toBe(stored.transactionKey);
+    expect(requestCalls.filter((call) => call.startsWith(`rpc:request_exchange_naira_account:${firstKey}:`))).toHaveLength(1);
   });
 });
 

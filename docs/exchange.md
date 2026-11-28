@@ -18,6 +18,16 @@ The pool is `public.admin_banks` where `status` is `active`. That is the same co
 
 The function picks one active row with `order by random() limit 1` and stores it on `exchange_naira_assignments` for this customer and this transaction id. A refresh calls the function again with the same id. The stored row is returned, and the function does not pick again. A new exchange after a successful submit uses a new transaction id, so it can receive a different account.
 
+## When the shown account is not accepting payment
+
+After an account is on screen, **Request another account** sits next to it. The customer is warned not to continue if they have already paid the account on screen. Nothing changes until they confirm.
+
+Confirming calls `replace_exchange_naira_account` with the same transaction id. That function updates the stored row to a different active company account and returns only that account. The previous account is hidden. It does not select the account that was just replaced. It also skips earlier accounts already used for this same exchange when another active account is still available. A refresh calls `request_exchange_naira_account` again and shows the newly stored account.
+
+If no other active account exists, the stored row is left as it is. The screen keeps the current account and tells the customer to contact support. Payment and receipt guidance name the account currently shown.
+
+Run `supabase/exchange_naira_replace_account.sql` once, by hand, in the SQL editor after `exchange_naira_assignment.sql` has already been applied. Do not re-run the earlier Naira or receipt SQL files. This repository does not apply that file. Until it is applied, asking for another account leaves the account already on screen in place.
+
 Customers cannot select the `admin_banks` list. The function returns only the one stored account. Another customer's assignment is not readable.
 
 After submit, the same function link stores the exchange reference on that assignment. The request history can show the account already chosen for that reference. It does not show any other company account.
@@ -43,6 +53,6 @@ Run `supabase/exchange_request_requires_receipt_and_rmb.sql` once, by hand, in t
 
 ## SQL
 
-Run `supabase/exchange_naira_assignment.sql` once, by hand, in the SQL editor for project `qslfgnrivaacfwsojjhh`. This repository does not apply that file. No production env var, secret, webhook, or live config is changed.
+Run `supabase/exchange_naira_assignment.sql` once, by hand, in the SQL editor for project `qslfgnrivaacfwsojjhh`. Then run `supabase/exchange_naira_replace_account.sql` once, by hand, for the “request another account” switch. This repository does not apply either file. No production env var, secret, webhook, or live config is changed.
 
 Until that Naira file is applied, requesting an account leaves the details hidden. Receipt upload stays on the form. Submitting still requires proof of payment and the RMB receiving details above.
