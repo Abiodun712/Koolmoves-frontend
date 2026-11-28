@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   ACCOUNT_NUMBER_MISSING,
   BANK_NAME_MISSING,
+  NAIRA_ACCOUNT_MISSING,
   PAYMENT_PROOF_MISSING,
   PAYMENT_PROOF_UPLOADING,
   RECIPIENT_NAME_MISSING,
@@ -10,6 +11,7 @@ import {
 } from './exchangeSubmitRequirements';
 
 const ready: ExchangeSubmitDraft = {
+  nairaAccountShown: true,
   paymentProofUrl: 'https://cdn.example/receipt.png',
   paymentUploadInProgress: false,
   bankName: 'Alipay',
@@ -18,6 +20,34 @@ const ready: ExchangeSubmitDraft = {
 };
 
 describe('checkExchangeSubmit', () => {
+  it('blocks a submit that has no revealed Naira account', () => {
+    const result = checkExchangeSubmit({ ...ready, nairaAccountShown: false });
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.issues.map((issue) => issue.field)).toEqual(['nairaAccount']);
+    expect(result.issues[0]?.message).toBe(NAIRA_ACCOUNT_MISSING);
+  });
+
+  it('reports a missing Naira account before the receipt and RMB fields', () => {
+    const result = checkExchangeSubmit({
+      ...ready,
+      nairaAccountShown: false,
+      paymentProofUrl: '',
+      bankName: '',
+      recipientName: '',
+      accountNumber: '',
+    });
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.issues.map((issue) => issue.field)).toEqual([
+      'nairaAccount',
+      'paymentProof',
+      'bankName',
+      'recipientName',
+      'accountNumber',
+    ]);
+  });
+
   it('blocks a submit that has no uploaded proof of payment', () => {
     const result = checkExchangeSubmit({ ...ready, paymentProofUrl: '   ' });
     expect(result.ok).toBe(false);
@@ -64,7 +94,7 @@ describe('checkExchangeSubmit', () => {
     expect(result.issues.map((issue) => issue.field)).toEqual(['bankName', 'accountNumber']);
   });
 
-  it('accepts a submit when the receipt and all RMB receiving details are present', () => {
+  it('accepts a submit when a Naira account is shown with the receipt and RMB receiving details', () => {
     expect(checkExchangeSubmit(ready)).toEqual({ ok: true });
   });
 });

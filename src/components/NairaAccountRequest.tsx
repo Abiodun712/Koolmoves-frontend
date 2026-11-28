@@ -7,17 +7,20 @@ export function NairaAccountRequest({
   onRequest,
   onRequestAnother,
   switchPhase = 'idle',
+  error = '',
 }: {
   phase: NairaAccountPhase;
   account: NairaAccountView | null;
   onRequest: () => void;
   onRequestAnother: () => void;
   switchPhase?: NairaAccountSwitchPhase;
+  error?: string;
 }) {
   const [copied, setCopied] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const revealed = phase === 'ready' && account;
   const switching = switchPhase === 'switching';
+  const accountMissing = Boolean(error) && !revealed;
 
   useEffect(() => {
     setConfirming(false);
@@ -46,8 +49,13 @@ export function NairaAccountRequest({
   };
 
   return (
-    <div className="p-4 bg-[#F8FAFC] rounded-2xl border border-[#E5E7EB] space-y-3" data-testid="naira-account-request">
-      <h4 className="text-xs font-bold text-[#0F172A]">Naira payment account</h4>
+    <div
+      className={`p-4 bg-[#F8FAFC] rounded-2xl border space-y-3 ${accountMissing ? 'border-red-400' : 'border-[#E5E7EB]'}`}
+      data-testid="naira-account-request"
+    >
+      <h4 className="text-xs font-bold text-[#0F172A]">
+        Naira payment account <span className="text-red-600">Required</span>
+      </h4>
       {revealed ? (
         <div className="space-y-2" data-testid="naira-account-details">
           <p className="text-[11px] text-gray-600">
@@ -123,7 +131,7 @@ export function NairaAccountRequest({
       ) : (
         <div className="space-y-2">
           <p className="text-[11px] text-gray-600">
-            Account details stay hidden until you request them for this exchange.
+            Required before you submit. Account details stay hidden until you request them for this exchange.
           </p>
           {phase === 'empty' && (
             <p className="text-[11px] font-semibold text-amber-800" data-testid="naira-account-empty">
@@ -137,13 +145,21 @@ export function NairaAccountRequest({
           )}
           <button
             type="button"
+            id="request-naira-account"
             onClick={onRequest}
             disabled={phase === 'loading'}
             data-testid="request-naira-account"
+            aria-invalid={Boolean(error)}
+            aria-describedby={error ? 'request-naira-account-error' : undefined}
             className="bg-[#0F172A] hover:bg-[#1E293B] disabled:opacity-60 text-white px-3 py-2 rounded-xl text-xs font-bold"
           >
             {phase === 'loading' ? 'Requesting account...' : 'Request Naira account'}
           </button>
+          {error && (
+            <p id="request-naira-account-error" role="alert" data-testid="naira-account-error" className="text-[11px] font-semibold text-red-700">
+              {error}
+            </p>
+          )}
         </div>
       )}
     </div>

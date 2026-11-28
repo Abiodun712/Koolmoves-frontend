@@ -1,5 +1,8 @@
 /** Fields the exchange form must have before an exchange_requests row is created. */
 
+export const NAIRA_ACCOUNT_MISSING =
+  'Request the Naira account for this exchange before you submit. The account has to be shown on this form.';
+
 export const PAYMENT_PROOF_MISSING =
   'Upload proof of payment before you submit. An empty file does not count.';
 
@@ -15,7 +18,12 @@ export const RECIPIENT_NAME_MISSING =
 export const ACCOUNT_NUMBER_MISSING =
   'Enter the RMB account, wallet ID, phone, or card number.';
 
-export type ExchangeSubmitField = 'paymentProof' | 'bankName' | 'recipientName' | 'accountNumber';
+export type ExchangeSubmitField =
+  | 'nairaAccount'
+  | 'paymentProof'
+  | 'bankName'
+  | 'recipientName'
+  | 'accountNumber';
 
 export type ExchangeSubmitIssue = {
   field: ExchangeSubmitField;
@@ -23,6 +31,7 @@ export type ExchangeSubmitIssue = {
 };
 
 export const EXCHANGE_SUBMIT_FIELD_ID: Record<ExchangeSubmitField, string> = {
+  nairaAccount: 'request-naira-account',
   paymentProof: 'exchange-payment-proof',
   bankName: 'exchange-bank-name',
   recipientName: 'exchange-recipient-name',
@@ -30,6 +39,7 @@ export const EXCHANGE_SUBMIT_FIELD_ID: Record<ExchangeSubmitField, string> = {
 };
 
 export type ExchangeSubmitDraft = {
+  nairaAccountShown: boolean;
   paymentProofUrl: string;
   paymentUploadInProgress: boolean;
   bankName: string;
@@ -42,6 +52,7 @@ function filled(value: string) {
 }
 
 /**
+ * The Naira account for this transaction must already be on screen.
  * Proof of payment must be a finished upload (a non-empty stored URL), not an empty file input.
  * RMB receiving details are the bank or wallet name, recipient name, and account number together.
  * The optional QR upload does not replace those fields: the form has no payout-method choice.
@@ -50,6 +61,10 @@ export function checkExchangeSubmit(
   draft: ExchangeSubmitDraft,
 ): { ok: true } | { ok: false; issues: ExchangeSubmitIssue[] } {
   const issues: ExchangeSubmitIssue[] = [];
+
+  if (!draft.nairaAccountShown) {
+    issues.push({ field: 'nairaAccount', message: NAIRA_ACCOUNT_MISSING });
+  }
 
   if (draft.paymentUploadInProgress) {
     issues.push({ field: 'paymentProof', message: PAYMENT_PROOF_UPLOADING });

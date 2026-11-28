@@ -53,7 +53,9 @@ describe('NairaAccountRequest', () => {
   it('shows the request button and no account number until the customer asks', async () => {
     const { onRequest } = await render('idle');
     expect(container?.textContent).toContain('Request Naira account');
+    expect(container?.textContent).toContain('Required before you submit');
     expect(container?.textContent).toContain('stay hidden');
+    expect(container?.querySelector('#request-naira-account')).not.toBeNull();
     expect(container?.querySelector('[data-testid="naira-account-number"]')).toBeNull();
     expect(container?.querySelector('[data-testid="request-another-naira-account"]')).toBeNull();
     expect(container?.textContent).not.toContain('1111222233');
