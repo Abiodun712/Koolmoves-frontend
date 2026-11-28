@@ -1,11 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+  REPLACE_EXCHANGE_NAIRA_ACCOUNT_RPC,
   REQUEST_EXCHANGE_NAIRA_ACCOUNT_RPC,
   isTransactionKey,
   outcomeFromAccountError,
+  outcomeFromReplaceError,
   parseStoredExchangeTransaction,
   pickRandomAccount,
   readSingleNairaAccount,
+  replaceExchangeNairaAccount,
   requestExchangeNairaAccount,
   revealAssignedAccount,
   serializeStoredExchangeTransaction,
@@ -140,6 +143,41 @@ describe('requestExchangeNairaAccount', () => {
     expect(outcomeFromAccountError({ message: 'no_active_naira_account' })).toEqual({ status: 'empty' });
     const missing = vi.fn(async () => ({ data: null, error: { code: 'PGRST202', message: 'Could not find the function' } }));
     await expect(requestExchangeNairaAccount(missing, KEY)).resolves.toEqual({ status: 'unavailable' });
+  });
+});
+
+describe('replaceExchangeNairaAccount', () => {
+  it('does not call the server for an invalid transaction id', async () => {
+    const rpc = vi.fn();
+    await expect(replaceExchangeNairaAccount(rpc, 'bad')).resolves.toEqual({ status: 'invalid' });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it('asks for a replacement on the same transaction and reads only the first account', async () => {
+    const rpc = vi.fn(async () => ({
+      data: [
+        { bank_name: 'Other Bank', account_name: 'Other Collections', account_number: '2222333344' },
+        { bank_name: 'Shown Bank', account_name: 'KoolMovez', account_number: '1111222233' },
+      ],
+      error: null,
+    }));
+    await expect(replaceExchangeNairaAccount(rpc, KEY)).resolves.toEqual({
+      status: 'ready',
+      account: { bankName: 'Other Bank', accountName: 'Other Collections', accountNumber: '2222333344' },
+    });
+    expect(rpc).toHaveBeenCalledWith(REPLACE_EXCHANGE_NAIRA_ACCOUNT_RPC, { p_transaction_key: KEY });
+    expect(JSON.stringify(await replaceExchangeNairaAccount(rpc, KEY))).not.toContain('1111222233');
+  });
+
+  it('maps no other active account without inventing a replacement', async () => {
+    expect(outcomeFromReplaceError({ message: 'no_other_naira_account' })).toEqual({ status: 'no_other' });
+    const rpc = vi.fn(async () => ({ data: null, error: { message: 'no_other_naira_account' } }));
+    await expect(replaceExchangeNairaAccount(rpc, KEY)).resolves.toEqual({ status: 'no_other' });
+  });
+
+  it('keeps a missing function from looking like a successful switch', async () => {
+    const missing = vi.fn(async () => ({ data: null, error: { code: 'PGRST202', message: 'Could not find the function' } }));
+    await expect(replaceExchangeNairaAccount(missing, KEY)).resolves.toEqual({ status: 'unavailable' });
   });
 });
 

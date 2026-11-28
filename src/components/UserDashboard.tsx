@@ -6,9 +6,11 @@ import {
   EXCHANGE_NAIRA_TRANSACTION_STORAGE_KEY,
   parseStoredExchangeTransaction,
   readSingleNairaAccount,
+  replaceExchangeNairaAccount,
   requestExchangeNairaAccount,
   serializeStoredExchangeTransaction,
   type NairaAccountPhase,
+  type NairaAccountSwitchPhase,
   type NairaAccountView,
 } from '../lib/exchangeNairaAccount';
 import {
@@ -39,8 +41,10 @@ const [nairaPhase, setNairaPhase] = useState<NairaAccountPhase>(() => {
   }
 });
   const [nairaAccount, setNairaAccount] = useState<NairaAccountView | null>(null);
+  const [nairaSwitchPhase, setNairaSwitchPhase] = useState<NairaAccountSwitchPhase>('idle');
   const [assignedAccounts, setAssignedAccounts] = useState<Record<string, NairaAccountView>>({});
   const transactionKeyRef = useRef('');
+  const replacingNairaRef = useRef(false);
 
   // Admin General System Status State
   const [systemStatus, setSystemStatus] = useState<{ is_online: boolean; notice: string; exchange_rate: number | null}>({
@@ -148,6 +152,28 @@ const [nairaPhase, setNairaPhase] = useState<NairaAccountPhase>(() => {
       }
       setNairaAccount(null);
       setNairaPhase(outcome.status === 'empty' ? 'empty' : 'unavailable');
+    });
+  };
+
+  const requestAnotherNairaAccount = () => {
+    const transactionKey = transactionKeyRef.current;
+    if (!transactionKey || !nairaAccount || replacingNairaRef.current) return;
+    replacingNairaRef.current = true;
+    setNairaSwitchPhase('switching');
+    void replaceExchangeNairaAccount((name, args) => supabase.rpc(name, args), transactionKey).then((outcome) => {
+      replacingNairaRef.current = false;
+      if (transactionKeyRef.current !== transactionKey) return;
+      if (outcome.status === 'ready') {
+        setNairaAccount(outcome.account);
+        setNairaPhase('ready');
+        setNairaSwitchPhase('idle');
+        sessionStorage.setItem(
+          EXCHANGE_NAIRA_TRANSACTION_STORAGE_KEY,
+          serializeStoredExchangeTransaction({ transactionKey, revealed: true }),
+        );
+        return;
+      }
+      setNairaSwitchPhase(outcome.status === 'no_other' ? 'no_other' : 'unavailable');
     });
   };
 
@@ -395,6 +421,8 @@ const formatTime = (seconds: number) => {
         );
         setNairaAccount(null);
         setNairaPhase('idle');
+        setNairaSwitchPhase('idle');
+        replacingNairaRef.current = false;
         const successText = `Exchange request submitted successfully! Tracking Ref: ${referenceNumber}`;
         setNotification({
           type: 'success',
@@ -580,20 +608,34 @@ const formatTime = (seconds: number) => {
 
           {/* SECTION 2: NAIRA ACCOUNT */}
           <div className="space-y-3">
-            <p className="text-[11px] text-gray-600">
-              {exchangeRate ? (
-                <>
-                  Transfer{' '}
-                  <strong className="text-[#10B981]">₦{nairaTotal.toLocaleString()}</strong>{' '}
-                  using the Naira account for this exchange. Upload the payment receipt before you submit.
-                </>
-              ) : (
+            {nairaAccount ? (
+              <p className="text-[11px] text-gray-600" data-testid="naira-payment-guidance">
+                Transfer{' '}
+                <strong className="text-[#10B981]">₦{nairaTotal.toLocaleString()}</strong>{' '}
+                to the account shown below: {nairaAccount.bankName} {nairaAccount.accountNumber} ({nairaAccount.accountName}).
+                Upload the payment receipt for that account before you submit.
+              </p>
+            ) : exchangeRate ? (
+              <p className="text-[11px] text-gray-600" data-testid="naira-payment-guidance">
+                Transfer{' '}
+                <strong className="text-[#10B981]">₦{nairaTotal.toLocaleString()}</strong>{' '}
+                using the Naira account for this exchange. Upload the payment receipt before you submit.
+              </p>
+            ) : null}
+            {!exchangeRate && (
+              <p className="text-[11px] text-gray-600">
                 <strong className="text-red-500">
                   Exchange rate temporarily unavailable. Please try again.
                 </strong>
-              )}
-            </p>
-            <NairaAccountRequest phase={nairaPhase} account={nairaAccount} onRequest={requestNairaAccount} />
+              </p>
+            )}
+            <NairaAccountRequest
+              phase={nairaPhase}
+              account={nairaAccount}
+              onRequest={requestNairaAccount}
+              onRequestAnother={requestAnotherNairaAccount}
+              switchPhase={nairaSwitchPhase}
+            />
           </div>
 
 {/* SECTION 3: PAYMENT PROOF */}
