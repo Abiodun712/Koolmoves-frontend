@@ -126,6 +126,7 @@ const [nairaPhase, setNairaPhase] = useState<NairaAccountPhase>(() => {
       if (outcome.status === 'ready') {
         setNairaAccount(outcome.account);
         setNairaPhase('ready');
+        setSubmitIssues((current) => current.filter((issue) => issue.field !== 'nairaAccount'));
         return;
       }
       setNairaAccount(null);
@@ -144,6 +145,7 @@ const [nairaPhase, setNairaPhase] = useState<NairaAccountPhase>(() => {
       if (outcome.status === 'ready') {
         setNairaAccount(outcome.account);
         setNairaPhase('ready');
+        setSubmitIssues((current) => current.filter((issue) => issue.field !== 'nairaAccount'));
         sessionStorage.setItem(
           EXCHANGE_NAIRA_TRANSACTION_STORAGE_KEY,
           serializeStoredExchangeTransaction({ transactionKey, revealed: true }),
@@ -333,6 +335,7 @@ const formatTime = (seconds: number) => {
     if (!rmbAmount) return;
 
     const submitCheck = checkExchangeSubmit({
+      nairaAccountShown: Boolean(nairaAccount),
       paymentProofUrl: paymentProof,
       paymentUploadInProgress: uploadingPayment,
       bankName,
@@ -372,6 +375,7 @@ const formatTime = (seconds: number) => {
 
       const payload: any = {
         user_id: user.id,
+        transaction_key: transactionKeyRef.current,
         km_id: userKmid,
         user_email: userProfile.email,
         user_phone: userProfile.phone,
@@ -454,6 +458,7 @@ const formatTime = (seconds: number) => {
     }
   };
 
+  const nairaAccountError = submitIssues.find((issue) => issue.field === 'nairaAccount')?.message ?? '';
   const paymentProofError = submitIssues.find((issue) => issue.field === 'paymentProof')?.message ?? '';
   const bankNameError = submitIssues.find((issue) => issue.field === 'bankName')?.message ?? '';
   const recipientNameError = submitIssues.find((issue) => issue.field === 'recipientName')?.message ?? '';
@@ -617,9 +622,9 @@ const formatTime = (seconds: number) => {
               </p>
             ) : exchangeRate ? (
               <p className="text-[11px] text-gray-600" data-testid="naira-payment-guidance">
-                Transfer{' '}
+                Request the Naira account for this exchange before you submit. Then transfer{' '}
                 <strong className="text-[#10B981]">₦{nairaTotal.toLocaleString()}</strong>{' '}
-                using the Naira account for this exchange. Upload the payment receipt before you submit.
+                to that account and upload the payment receipt.
               </p>
             ) : null}
             {!exchangeRate && (
@@ -635,6 +640,7 @@ const formatTime = (seconds: number) => {
               onRequest={requestNairaAccount}
               onRequestAnother={requestAnotherNairaAccount}
               switchPhase={nairaSwitchPhase}
+              error={nairaAccountError}
             />
           </div>
 

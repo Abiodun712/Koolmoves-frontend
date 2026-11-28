@@ -8,7 +8,7 @@ Naira account details are hidden when the form opens. They appear only after the
 
 The button calls `request_exchange_naira_account` with a transaction id kept in this browser tab. Before that call succeeds, the form does not show a bank name, account name, or account number, and it does not list the company accounts.
 
-A successful call shows that one account: bank name, account name, and account number. The customer can copy the number, upload the Naira payment receipt, and submit once the receipt and RMB receiving details are filled in. Requesting the Naira account is still optional for submit.
+A successful call shows that one account: bank name, account name, and account number. The customer can copy the number and upload the Naira payment receipt. Requesting that account is required before submit. The form does not send the exchange until this account is shown for the current transaction, along with the receipt and RMB receiving details.
 
 If no active company account exists, the screen says so and still shows no account. If the database function is not installed yet, the details stay hidden. The form does not substitute placeholder account numbers.
 
@@ -42,17 +42,20 @@ The exchange and packing queries read columns that exist today (`created_at`, no
 
 ## Required before submit
 
-The form does not create or send an exchange request unless both of these are present:
+The form does not create or send an exchange request unless all of these are present:
 
+- A Naira account requested and shown for this exchange transaction. The **Request Naira account** control is labeled required. If it has not been requested, submit stays on the form, shows that message above the button, and moves focus back to **Request Naira account**. Nothing is inserted.
 - Proof of payment: a receipt file that finished uploading. An empty file chooser does not count. The stored value is `exchange_requests.receipts`.
 - RMB receiving details: bank or wallet name, recipient name, and account or wallet number, saved as `bank_name`, `recipient_name`, and `rmb_account_number`. The form has no payout-method choice, so those three fields are required together. The QR upload stays optional and does not replace them.
 
-If either is missing, the customer stays on the form. Each missing item gets a message next to that field, and focus moves to the first one. Nothing is inserted.
+If any of these are missing, the customer stays on the form. Each missing item gets a message next to that field, and focus moves to the first one. Nothing is inserted. **Request another account** is unchanged: it still asks for confirmation, keeps the paid-account warning, and replaces the account already shown for this same transaction.
 
-Run `supabase/exchange_request_requires_receipt_and_rmb.sql` once, by hand, in the SQL editor. It blocks a new `exchange_requests` insert that fails the same checks. It does not rewrite existing rows or change status updates. Until that file is applied, the form still blocks incomplete submits, but a direct insert can still save one. This repository does not apply that file.
+Run `supabase/exchange_request_requires_receipt_and_rmb.sql` once, by hand, in the SQL editor. It blocks a new `exchange_requests` insert that has no receipt or incomplete RMB receiving details. It does not rewrite existing rows or change status updates. Until that file is applied, the form still blocks incomplete submits, but a direct insert can still save one. This repository does not apply that file.
+
+Run `supabase/exchange_request_requires_naira_account.sql` once, by hand, after `exchange_naira_assignment.sql` has already been applied. Do not re-run the earlier Naira, replace-account, or receipt SQL files. It adds `exchange_requests.transaction_key` if that column is missing and blocks a new insert that has no `exchange_naira_assignments` row for the same customer and transaction id. It does not replace `request_exchange_naira_account` or `replace_exchange_naira_account`. Until that file is applied, the form still blocks a submit with no shown account, but a direct insert can still save one. Apply it before relying on the new column: the form sends `transaction_key` on submit. This repository does not apply that file.
 
 ## SQL
 
-Run `supabase/exchange_naira_assignment.sql` once, by hand, in the SQL editor for project `qslfgnrivaacfwsojjhh`. Then run `supabase/exchange_naira_replace_account.sql` once, by hand, for the “request another account” switch. This repository does not apply either file. No production env var, secret, webhook, or live config is changed.
+Run `supabase/exchange_naira_assignment.sql` once, by hand, in the SQL editor for project `qslfgnrivaacfwsojjhh`. Then run `supabase/exchange_naira_replace_account.sql` once, by hand, for the “request another account” switch. Then run `supabase/exchange_request_requires_naira_account.sql` once, by hand, so a direct insert also requires that assignment. This repository does not apply these files. No production env var, secret, webhook, or live config is changed.
 
-Until that Naira file is applied, requesting an account leaves the details hidden. Receipt upload stays on the form. Submitting still requires proof of payment and the RMB receiving details above.
+Until the first Naira file is applied, requesting an account leaves the details hidden. Receipt upload stays on the form. Submitting still requires a shown Naira account, proof of payment, and the RMB receiving details above.
