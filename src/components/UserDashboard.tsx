@@ -11,6 +11,12 @@ import {
   type NairaAccountPhase,
   type NairaAccountView,
 } from '../lib/exchangeNairaAccount';
+import {
+  EXCHANGE_SUBMIT_FIELD_ID,
+  PAYMENT_PROOF_MISSING,
+  checkExchangeSubmit,
+  type ExchangeSubmitIssue,
+} from '../lib/exchangeSubmitRequirements';
 export default function UserDashboard() {
   const  [currentView, setCurrentView] = useState<string>( 'form');
   const [bankName, setBankName] = useState("") ;
@@ -56,6 +62,7 @@ const [nairaPhase, setNairaPhase] = useState<NairaAccountPhase>(() => {
   
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [notification, setNotification] = useState<{ type: 'success' | 'error'; message: string; details?: string } | null>(null);
+  const [submitIssues, setSubmitIssues] = useState<ExchangeSubmitIssue[]>([]);
 
   const [myRequests, setMyRequests] = useState<any[]>([]);
   const [loadingHistory, setLoadingHistory] = useState<boolean>(false);
@@ -237,6 +244,19 @@ const formatTime = (seconds: number) => {
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>, type: 'payment' | 'qr') => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (file.size < 1) {
+      e.target.value = '';
+      if (type === 'payment') {
+        setPaymentProof('');
+        setSubmitIssues((current) => [
+          { field: 'paymentProof', message: PAYMENT_PROOF_MISSING },
+          ...current.filter((issue) => issue.field !== 'paymentProof'),
+        ]);
+        const proofField = document.getElementById(EXCHANGE_SUBMIT_FIELD_ID.paymentProof);
+        if (proofField instanceof HTMLElement) proofField.focus();
+      }
+      return;
+    }
 
     if (type === 'payment') setUploadingPayment(true);
     else setUploadingQr(true);
@@ -268,6 +288,7 @@ const formatTime = (seconds: number) => {
 
         if (type === 'payment') {
           setPaymentProof(publicUrlData.publicUrl);
+          setSubmitIssues((current) => current.filter((issue) => issue.field !== 'paymentProof'));
         } else {
           setQrCodeProof(publicUrlData.publicUrl);
         }
@@ -284,6 +305,28 @@ const formatTime = (seconds: number) => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!rmbAmount) return;
+
+    const submitCheck = checkExchangeSubmit({
+      paymentProofUrl: paymentProof,
+      paymentUploadInProgress: uploadingPayment,
+      bankName,
+      recipientName,
+      accountNumber: rmbAccountNumber,
+    });
+    if (!submitCheck.ok) {
+      setNotification(null);
+      setSubmitIssues(submitCheck.issues);
+      const firstIssue = submitCheck.issues[0];
+      const firstField = firstIssue ? document.getElementById(EXCHANGE_SUBMIT_FIELD_ID[firstIssue.field]) : null;
+      if (firstField instanceof HTMLElement) {
+        if (typeof firstField.scrollIntoView === 'function') {
+          firstField.scrollIntoView({ block: 'center' });
+        }
+        firstField.focus();
+      }
+      return;
+    }
+    setSubmitIssues([]);
 
     setSubmitting(true);
     setNotification(null);
@@ -320,17 +363,10 @@ const formatTime = (seconds: number) => {
       if (recipientName.trim()) payload.recipient_name = recipientName.trim();
       if (bankName.trim()) payload.bank_name = bankName.trim();
 
-      let { error } = await supabase
+      const { error } = await supabase
         .from('exchange_requests')
         .insert([payload]);
 
-      if (error && error.message && error.message.includes("recipient_name")) {
-        delete payload.recipient_name;
-        const retryResult = await supabase
-          .from('exchange_requests')
-          .insert([payload]);
-        error = retryResult.error;
-      }
 
       if (error) {
         console.error('Supabase DB Insert Error:', error);
@@ -389,6 +425,12 @@ const formatTime = (seconds: number) => {
       setSubmitting(false);
     }
   };
+
+  const paymentProofError = submitIssues.find((issue) => issue.field === 'paymentProof')?.message ?? '';
+  const bankNameError = submitIssues.find((issue) => issue.field === 'bankName')?.message ?? '';
+  const recipientNameError = submitIssues.find((issue) => issue.field === 'recipientName')?.message ?? '';
+  const accountNumberError = submitIssues.find((issue) => issue.field === 'accountNumber')?.message ?? '';
+  const rmbReceivingError = Boolean(bankNameError || recipientNameError || accountNumberError);
 
   return (
     <div className="max-w-4xl mx-auto p-4 space-y-6">
@@ -555,18 +597,25 @@ const formatTime = (seconds: number) => {
           </div>
 
 {/* SECTION 3: PAYMENT PROOF */}
-            <div className="p-4 bg-[#F8FAFC] rounded-2xl border border-[#E5E7EB] space-y-3">
+            <div id="exchange-payment-section" className={`p-4 bg-[#F8FAFC] rounded-2xl border space-y-3 ${paymentProofError ? 'border-red-400' : 'border-[#E5E7EB]'}`}>
               <h4 className="text-xs font-bold text-[#0F172A] flex items-center gap-1.5">
                 <span> </span> Upload Proof of Payment
               </h4>
               <div className="space-y-2">
-                <label className="text-[11px] font-bold text-gray-700">Upload Receipt Image / File</label>
+                <label htmlFor="exchange-payment-proof" className="text-[11px] font-bold text-gray-700">Upload Receipt Image / File <span className="text-red-600">Required</span></label>
                 <input 
                   type="file"
                   accept="image/*"
+                  id="exchange-payment-proof"
+                  data-testid="exchange-payment-proof"
+                  aria-invalid={Boolean(paymentProofError)}
+                  aria-describedby={paymentProofError ? 'exchange-payment-proof-error' : undefined}
                   onChange={(e) => handleFileUpload(e, 'payment')}
                   className="w-full p-2 bg-white border border-[#E5E7EB] rounded-xl text-xs text-[#111827] file:mr-4 file:py-1 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-[#0F172A] file:text-white hover:file:bg-[#1E293B]"
                 />
+                {paymentProofError && (
+                  <p id="exchange-payment-proof-error" role="alert" data-testid="exchange-payment-error" className="text-[11px] font-semibold text-red-700">{paymentProofError}</p>
+                )}
                 {uploadingPayment && <p className="text-[11px] text-blue-600 font-semibold">Uploading payment proof image...</p>}
                 {paymentProof && (
                   <div className="space-y-1">
@@ -583,45 +632,67 @@ const formatTime = (seconds: number) => {
             </div>
 
             {/* SECTION 4: RMB RECEIVING DETAILS & QR CODE */}
-            <div className="p-4 bg-[#F8FAFC] rounded-2xl border border-[#E5E7EB] space-y-3">
+            <div id="exchange-rmb-receiving" className={`p-4 bg-[#F8FAFC] rounded-2xl border space-y-3 ${rmbReceivingError ? 'border-red-400' : 'border-[#E5E7EB]'}`}>
               <h4 className="text-xs font-bold text-[#0F172A] flex items-center gap-1.5">
                 <span> </span> RMB Receiving Account / Wallet & QR Code
               </h4>
+              <p className="text-[11px] text-gray-600">Required. Enter the bank or wallet name, the recipient name, and the account or wallet number so we can send your RMB. A QR code is extra and does not replace these details.</p>
 
               <div className="space-y-3">
                 <div className="space-y-1">
-  <label className="text-[11px] text-gray-600 font-medium">
-    Bank / Wallet Name <span className="text-gray-400 font-normal">(Optional)</span>
+  <label htmlFor="exchange-bank-name" className="text-[11px] text-gray-600 font-medium">
+    Bank / Wallet Name <span className="text-red-600 font-semibold">Required</span>
   </label>
   <input
     type="text"
+    id="exchange-bank-name"
+    data-testid="exchange-bank-name"
+    aria-invalid={Boolean(bankNameError)}
+    aria-describedby={bankNameError ? 'exchange-bank-name-error' : undefined}
     placeholder="ICBC, Bank of China, Alipay, Wechat pay"
     value={bankName}
-    onChange={(e) => setBankName(e.target.value)}
+    onChange={(e) => { setBankName(e.target.value); setSubmitIssues((current) => current.filter((issue) => issue.field !== 'bankName')); }}
     className="w-full p-2.5 bg-white border border-[#E5E7EB] rounded-lg text-sm text-gray-800 placeholder-gray-400 focus:outline-none focus:border-blue-500"
   />
+  {bankNameError && (
+    <p id="exchange-bank-name-error" role="alert" data-testid="exchange-bank-name-error" className="text-[11px] font-semibold text-red-700">{bankNameError}</p>
+  )}
 </div>
 
                 <div className="space-y-1">
-                  <label className="text-[11px] text-gray-600 font-medium">Recipient Name (Chinese/English) <span className="text-gray-400 font-normal">(Optional)</span></label>
+                  <label htmlFor="exchange-recipient-name" className="text-[11px] text-gray-600 font-medium">Recipient Name (Chinese/English) <span className="text-red-600 font-semibold">Required</span></label>
                   <input 
                     type="text"
+                    id="exchange-recipient-name"
+                    data-testid="exchange-recipient-name"
+                    aria-invalid={Boolean(recipientNameError)}
+                    aria-describedby={recipientNameError ? 'exchange-recipient-name-error' : undefined}
                     placeholder="Account Holder Name"
                     value={recipientName}
-                    onChange={(e) => setRecipientName(e.target.value)}
+                    onChange={(e) => { setRecipientName(e.target.value); setSubmitIssues((current) => current.filter((issue) => issue.field !== 'recipientName')); }}
                     className="w-full p-2.5 bg-white border border-[#E5E7EB] rounded-xl text-xs text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#10B981]"
                   />
+                  {recipientNameError && (
+                    <p id="exchange-recipient-name-error" role="alert" data-testid="exchange-recipient-name-error" className="text-[11px] font-semibold text-red-700">{recipientNameError}</p>
+                  )}
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-[11px] text-gray-600 font-medium">Account / Wallet ID / Phone / Card No. <span className="text-gray-400 font-normal">(Optional)</span></label>
+                  <label htmlFor="exchange-rmb-account" className="text-[11px] text-gray-600 font-medium">Account / Wallet ID / Phone / Card No. <span className="text-red-600 font-semibold">Required</span></label>
                   <input 
                     type="text"
+                    id="exchange-rmb-account"
+                    data-testid="exchange-rmb-account"
+                    aria-invalid={Boolean(accountNumberError)}
+                    aria-describedby={accountNumberError ? 'exchange-rmb-account-error' : undefined}
                     placeholder="Alipay ID, WeChat ID, or Bank No."
                     value={rmbAccountNumber}
-                    onChange={(e) => handleAlphanumericChange(e.target.value, setRmbAccountNumber)}
+                    onChange={(e) => { handleAlphanumericChange(e.target.value, setRmbAccountNumber); setSubmitIssues((current) => current.filter((issue) => issue.field !== 'accountNumber')); }}
                     className="w-full p-2.5 bg-white border border-[#E5E7EB] rounded-xl text-xs text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#10B981]"
                   />
+                  {accountNumberError && (
+                    <p id="exchange-rmb-account-error" role="alert" data-testid="exchange-rmb-account-error" className="text-[11px] font-semibold text-red-700">{accountNumberError}</p>
+                  )}
                 </div>
 
                 <div className="space-y-2 pt-1">
@@ -647,6 +718,17 @@ const formatTime = (seconds: number) => {
                 </div>
               </div>
             </div>
+
+            {submitIssues.length > 0 && (
+              <div role="alert" data-testid="exchange-submit-blocked" className="p-3 rounded-xl border border-red-200 bg-red-50 text-red-800 text-xs space-y-1">
+                <p className="font-bold">This exchange was not submitted.</p>
+                <ul className="list-disc pl-4 space-y-0.5">
+                  {submitIssues.map((issue) => (
+                    <li key={issue.field}>{issue.message}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
 
             {/* SUBMIT BUTTON */}
             <button 

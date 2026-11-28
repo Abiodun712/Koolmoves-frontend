@@ -1,6 +1,12 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  ACCOUNT_NUMBER_MISSING,
+  BANK_NAME_MISSING,
+  PAYMENT_PROOF_MISSING,
+  RECIPIENT_NAME_MISSING,
+} from '../lib/exchangeSubmitRequirements';
 import UserDashboard from './UserDashboard';
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -85,6 +91,53 @@ async function flush() {
   });
 }
 
+async function typeInto(input: HTMLInputElement, value: string) {
+  await act(async () => {
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
+    setter?.call(input, value);
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+}
+
+async function setAmount(rootEl: HTMLElement, value = '100') {
+  await typeInto(rootEl.querySelector('input[placeholder="e.g. 1000"]') as HTMLInputElement, value);
+}
+
+async function fillReceiving(
+  rootEl: HTMLElement,
+  fields: { bank?: string; recipient?: string; account?: string } = {},
+) {
+  if (fields.bank !== '') {
+    await typeInto(rootEl.querySelector('#exchange-bank-name') as HTMLInputElement, fields.bank ?? 'Alipay');
+  }
+  if (fields.recipient !== '') {
+    await typeInto(rootEl.querySelector('#exchange-recipient-name') as HTMLInputElement, fields.recipient ?? 'Ada Chen');
+  }
+  if (fields.account !== '') {
+    await typeInto(rootEl.querySelector('#exchange-rmb-account') as HTMLInputElement, fields.account ?? 'ALI123456');
+  }
+}
+
+async function chooseFile(input: HTMLInputElement, file: File) {
+  await act(async () => {
+    Object.defineProperty(input, 'files', {
+      configurable: true,
+      value: { 0: file, length: 1, item: () => file },
+    });
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await flush();
+}
+
+async function submitForm(rootEl: HTMLElement) {
+  const form = rootEl.querySelector('form') as HTMLFormElement;
+  await act(async () => {
+    form.requestSubmit();
+  });
+  await flush();
+  await flush();
+}
+
 async function renderDashboard() {
   container = document.createElement('div');
   document.body.appendChild(container);
@@ -156,22 +209,16 @@ describe('customer exchange Naira account', () => {
     await flush();
     expect(container?.textContent).toContain('Receipt image uploaded successfully');
 
-    const amount = container?.querySelector('input[placeholder="e.g. 1000"]') as HTMLInputElement;
-    await act(async () => {
-      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
-      setter?.call(amount, '100');
-      amount.dispatchEvent(new Event('input', { bubbles: true }));
-    });
+    await setAmount(container as HTMLElement);
+    await fillReceiving(container as HTMLElement);
     expect(container?.textContent).toContain('KM9');
-    const form = container?.querySelector('form') as HTMLFormElement | null;
-    await act(async () => {
-      form?.requestSubmit();
-    });
-    await flush();
-    await flush();
+    await submitForm(container as HTMLElement);
 
     const payload = (inserts[0] as Array<Record<string, unknown>>)[0];
     expect(payload.receipts).toBe('https://cdn.example/receipt.png');
+    expect(payload.bank_name).toBe('Alipay');
+    expect(payload.recipient_name).toBe('Ada Chen');
+    expect(payload.rmb_account_number).toBe('ALI123456');
     expect(payload.user_id).toBe('user-1');
     expect(String(payload.reference_number)).toMatch(/^KMX-\d{6}$/);
     expect(calls.some((call) => call.startsWith('rpc:attach_exchange_naira_account:'))).toBe(true);
@@ -190,5 +237,96 @@ describe('customer exchange Naira account', () => {
     expect(container?.querySelector('[data-testid="naira-account-number"]')?.textContent).toBe('1111222233');
     expect(container?.textContent).not.toContain('9999888877');
     expect(calls.some((call) => call.startsWith(`rpc:request_exchange_naira_account:${transactionKey}:`))).toBe(true);
+  });
+});
+
+describe('exchange submit requires proof and RMB receiving details', () => {
+  it('blocks submit when the receipt is missing and points to the upload', async () => {
+    await renderDashboard();
+    await setAmount(container as HTMLElement);
+    await fillReceiving(container as HTMLElement);
+    await submitForm(container as HTMLElement);
+
+    expect(inserts).toHaveLength(0);
+    expect(container?.textContent).toContain('This exchange was not submitted.');
+    expect(container?.textContent).toContain(PAYMENT_PROOF_MISSING);
+    expect(container?.textContent).toContain('Submit Exchange Request');
+    expect(container?.textContent).not.toContain('View Receipt');
+    const proof = container?.querySelector('#exchange-payment-proof') as HTMLInputElement;
+    expect(proof.getAttribute('aria-invalid')).toBe('true');
+    expect(proof.parentElement?.textContent).toContain(PAYMENT_PROOF_MISSING);
+    expect(document.activeElement).toBe(proof);
+    expect(window.alert).not.toHaveBeenCalled();
+  });
+
+  it('does not treat an empty receipt file as proof of payment', async () => {
+    await renderDashboard();
+    await setAmount(container as HTMLElement);
+    await fillReceiving(container as HTMLElement);
+    const proof = container?.querySelector('#exchange-payment-proof') as HTMLInputElement;
+    await chooseFile(proof, new File([], 'empty.png', { type: 'image/png' }));
+
+    expect(container?.textContent).toContain(PAYMENT_PROOF_MISSING);
+    expect(container?.textContent).not.toContain('Receipt image uploaded successfully');
+    await submitForm(container as HTMLElement);
+    expect(inserts).toHaveLength(0);
+    expect(document.activeElement).toBe(proof);
+  });
+
+  it('blocks submit when RMB receiving details are missing and points to those fields', async () => {
+    await renderDashboard();
+    await setAmount(container as HTMLElement);
+    const proof = container?.querySelector('#exchange-payment-proof') as HTMLInputElement;
+    await chooseFile(proof, new File(['png'], 'naira-receipt.png', { type: 'image/png' }));
+    const qr = container?.querySelectorAll('input[type="file"]')[1] as HTMLInputElement;
+    await chooseFile(qr, new File(['png'], 'wallet-qr.png', { type: 'image/png' }));
+    await submitForm(container as HTMLElement);
+
+    expect(inserts).toHaveLength(0);
+    expect(container?.textContent).toContain('QR Code image uploaded successfully');
+    expect(container?.textContent).toContain(BANK_NAME_MISSING);
+    expect(container?.textContent).toContain(RECIPIENT_NAME_MISSING);
+    expect(container?.textContent).toContain(ACCOUNT_NUMBER_MISSING);
+    expect(container?.querySelector('#exchange-bank-name')?.getAttribute('aria-invalid')).toBe('true');
+    expect(container?.querySelector('#exchange-bank-name')?.parentElement?.textContent).toContain(BANK_NAME_MISSING);
+    expect(document.activeElement).toBe(container?.querySelector('#exchange-bank-name'));
+    expect(container?.textContent).not.toContain('View Receipt');
+  });
+
+  it('blocks submit when RMB receiving details are incomplete', async () => {
+    await renderDashboard();
+    await setAmount(container as HTMLElement);
+    const proof = container?.querySelector('#exchange-payment-proof') as HTMLInputElement;
+    await chooseFile(proof, new File(['png'], 'naira-receipt.png', { type: 'image/png' }));
+    await fillReceiving(container as HTMLElement, { bank: '', recipient: 'Ada Chen', account: '   ' });
+    await submitForm(container as HTMLElement);
+
+    expect(inserts).toHaveLength(0);
+    expect(container?.textContent).toContain(BANK_NAME_MISSING);
+    expect(container?.textContent).toContain(ACCOUNT_NUMBER_MISSING);
+    expect(container?.querySelector('#exchange-recipient-name')?.getAttribute('aria-invalid')).toBe('false');
+    expect(container?.querySelector('#exchange-rmb-account')?.getAttribute('aria-invalid')).toBe('true');
+    expect(container?.querySelector('#exchange-rmb-account')?.parentElement?.textContent).toContain(ACCOUNT_NUMBER_MISSING);
+    expect(document.activeElement).toBe(container?.querySelector('#exchange-bank-name'));
+  });
+
+  it('submits when the receipt and RMB receiving details are both present', async () => {
+    await renderDashboard();
+    await setAmount(container as HTMLElement);
+    const proof = container?.querySelector('#exchange-payment-proof') as HTMLInputElement;
+    await chooseFile(proof, new File(['png'], 'naira-receipt.png', { type: 'image/png' }));
+    await fillReceiving(container as HTMLElement, { bank: 'ICBC', recipient: 'Li Wei', account: '622200123456' });
+    expect(container?.querySelector('[data-testid="naira-account-number"]')).toBeNull();
+    await submitForm(container as HTMLElement);
+
+    expect(inserts).toHaveLength(1);
+    const payload = (inserts[0] as Array<Record<string, unknown>>)[0];
+    expect(payload.receipts).toBe('https://cdn.example/receipt.png');
+    expect(payload.bank_name).toBe('ICBC');
+    expect(payload.recipient_name).toBe('Li Wei');
+    expect(payload.rmb_account_number).toBe('622200123456');
+    expect(calls.some((call) => call.startsWith('rpc:request_exchange_naira_account'))).toBe(false);
+    expect(container?.textContent).toContain('View Receipt');
+    expect(container?.textContent).not.toContain('This exchange was not submitted.');
   });
 });
