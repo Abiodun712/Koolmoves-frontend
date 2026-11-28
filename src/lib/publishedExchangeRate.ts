@@ -2,10 +2,10 @@
 export const PUBLISHED_EXCHANGE_RATE_KEY = 'exchange_rate';
 
 /**
- * Existing Create Account route. Signup already links to Login (`/login`).
- * Exchange requests stay on `/dashboard`, behind the existing auth guard.
+ * Public start for an exchange. Signed-out visitors sign in, then return to the
+ * exchange form. Signup stays available from the login screen.
  */
-export const START_EXCHANGE_PATH = '/signup';
+export const START_EXCHANGE_PATH = '/exchange';
 
 export const INDICATIVE_RATE_NOTE =
   'Indicative rate based on the current published rate. Final rate is locked when you create an exchange request inside your account.';

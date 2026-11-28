@@ -40,17 +40,18 @@ afterEach(async () => {
   container = null;
 });
 
-function renderLogin() {
+function renderLogin(entry = '/login') {
   container = document.createElement('div');
   document.body.appendChild(container);
   root = createRoot(container);
   return act(async () => {
     root?.render(
-      <MemoryRouter initialEntries={['/login']}>
+      <MemoryRouter initialEntries={[entry]}>
         <Routes>
           <Route path="/login" element={<Login />} />
           <Route path="/admin" element={<div>Admin home</div>} />
           <Route path="/home" element={<div>Customer home</div>} />
+          <Route path="/exchange" element={<div>Exchange page</div>} />
         </Routes>
       </MemoryRouter>,
     );
@@ -104,6 +105,57 @@ describe('Login', () => {
     expect(container?.textContent).toContain('Device sign-in was cancelled');
     expect(container?.textContent).not.toContain('Admin home');
     expect(container?.querySelector('a[href="/forgot-password"]')).not.toBeNull();
+  });
+
+  it('opens Exchange after sign-in when the customer was sent there from a public exchange link', async () => {
+    vi.mocked(supabase.auth.signInWithPassword).mockResolvedValue({
+      data: { user: null, session: null },
+      error: null,
+    } as never);
+    vi.mocked(supabase.auth.getUser).mockResolvedValue({
+      data: { user: { id: 'customer' } },
+      error: null,
+    } as never);
+    vi.mocked(supabase.from).mockReturnValue({
+      select: () => ({
+        eq: () => ({
+          single: async () => ({ data: { role: 'customer' }, error: null }),
+        }),
+      }),
+    } as never);
+    await renderLogin('/login?next=%2Fexchange');
+    setValue(container?.querySelector('#login-email'), 'ada@example.com');
+    setValue(container?.querySelector('#login-password'), 'secret');
+    await act(async () => {
+      container?.querySelector('form')?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    });
+    expect(container?.textContent).toContain('Exchange page');
+    expect(container?.textContent).not.toContain('Customer home');
+  });
+
+  it('ignores an external next path and still opens the customer dashboard', async () => {
+    vi.mocked(supabase.auth.signInWithPassword).mockResolvedValue({
+      data: { user: null, session: null },
+      error: null,
+    } as never);
+    vi.mocked(supabase.auth.getUser).mockResolvedValue({
+      data: { user: { id: 'customer' } },
+      error: null,
+    } as never);
+    vi.mocked(supabase.from).mockReturnValue({
+      select: () => ({
+        eq: () => ({
+          single: async () => ({ data: { role: 'customer' }, error: null }),
+        }),
+      }),
+    } as never);
+    await renderLogin('/login?next=https://evil.example/exchange');
+    setValue(container?.querySelector('#login-email'), 'ada@example.com');
+    setValue(container?.querySelector('#login-password'), 'secret');
+    await act(async () => {
+      container?.querySelector('form')?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    });
+    expect(container?.textContent).toContain('Customer home');
   });
 
   it('opens the customer home only after device sign-in returns a session', async () => {

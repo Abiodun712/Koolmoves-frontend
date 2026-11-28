@@ -61,13 +61,13 @@ async function setAmount(input: HTMLInputElement, value: string) {
 
 function expectStartExchange() {
   const link = container?.querySelector('[data-testid="start-exchange"]');
-  expect(link?.getAttribute('href')).toBe('/signup');
+  expect(link?.getAttribute('href')).toBe('/exchange');
   expect(link?.textContent).toBe('Start Exchange');
   expect(container?.querySelector('[data-testid="rate-note"]')?.textContent).toBe(NOTE);
 }
 
 describe('RmbExchangeCalculator', () => {
-  it('shows loading, does not calculate, and still links to Create Account', async () => {
+  it('shows loading, does not calculate, and links to the exchange page', async () => {
     let release: (value: PublishedRate) => void = () => {};
     const pending = new Promise<PublishedRate>((resolve) => {
       release = resolve;

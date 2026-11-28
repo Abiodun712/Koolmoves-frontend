@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import InstallKoolMovezCard from '../components/InstallKoolMovezCard';
 import { loadCustomerNotifications, type RecentNotification } from '../lib/customerNotifications';
+import { AIR_PATH, EXCHANGE_PATH, PROFILE_PATH, SEA_PATH, SUPPORT_PATH } from '../lib/customerRoutes';
 
 export default function HomeDashboard() {
   const { user, profile } = useAuth();
@@ -42,13 +43,13 @@ export default function HomeDashboard() {
         <div className="flex items-start justify-between gap-3">
           <div>
             <h2 className="text-sm font-bold text-[#0F172A]">Account</h2>
-            <p className="text-xs text-gray-500 mt-0.5">Profile details for this KM ID.</p>
+            <p className="text-xs text-gray-500 mt-0.5">Name, contact, and KM ID. Passkeys stay on your profile.</p>
           </div>
           <Link
-            to="/profile"
+            to={PROFILE_PATH}
             className="shrink-0 text-xs font-bold text-emerald-600 hover:text-emerald-700 min-h-[44px] inline-flex items-center"
           >
-            View Profile →
+            Profile & passkeys →
           </Link>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -84,11 +85,11 @@ export default function HomeDashboard() {
       <section className="space-y-3">
         <div>
           <h2 className="text-sm font-bold text-[#0F172A] px-0.5">Services</h2>
-          <p className="text-xs text-gray-500 mt-0.5 px-0.5">Open Exchange, Air Freight, or Sea Freight.</p>
+          <p className="text-xs text-gray-500 mt-0.5 px-0.5">Open Exchange, Air, or Sea.</p>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <Link
-            to="/dashboard"
+            to={EXCHANGE_PATH}
             className="group bg-white p-5 rounded-2xl border border-gray-200 shadow-sm hover:border-emerald-300 hover:shadow-md transition-all"
           >
             <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center text-sm font-extrabold mb-3">
@@ -102,31 +103,31 @@ export default function HomeDashboard() {
           </Link>
 
           <Link
-            to="/air-freight"
+            to={AIR_PATH}
             className="group bg-white p-5 rounded-2xl border border-gray-200 shadow-sm hover:border-slate-300 hover:shadow-md transition-all"
           >
             <div className="w-10 h-10 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center text-sm font-extrabold mb-3">
               AF
             </div>
-            <h3 className="text-sm font-bold text-[#0F172A]">Air Freight</h3>
+            <h3 className="text-sm font-bold text-[#0F172A]">Air</h3>
             <p className="text-xs text-gray-500 mt-1 leading-relaxed">
               Warehouse address, fees, goods, and packing requests.
             </p>
-            <span className="inline-block mt-4 text-xs font-bold text-emerald-600">Open Air Freight →</span>
+            <span className="inline-block mt-4 text-xs font-bold text-emerald-600">Open Air →</span>
           </Link>
 
           <Link
-            to="/sea-freight"
+            to={SEA_PATH}
             className="group bg-white p-5 rounded-2xl border border-gray-200 shadow-sm hover:border-slate-300 hover:shadow-md transition-all"
           >
             <div className="w-10 h-10 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center text-sm font-extrabold mb-3">
               SF
             </div>
-            <h3 className="text-sm font-bold text-[#0F172A]">Sea Freight</h3>
+            <h3 className="text-sm font-bold text-[#0F172A]">Sea</h3>
             <p className="text-xs text-gray-500 mt-1 leading-relaxed">
               Warehouse address, CBM goods, and packing requests.
             </p>
-            <span className="inline-block mt-4 text-xs font-bold text-emerald-600">Open Sea Freight →</span>
+            <span className="inline-block mt-4 text-xs font-bold text-emerald-600">Open Sea →</span>
           </Link>
         </div>
       </section>
@@ -179,7 +180,7 @@ export default function HomeDashboard() {
           </p>
         </div>
         <Link
-          to="/support"
+          to={SUPPORT_PATH}
           className="shrink-0 w-full sm:w-auto text-center min-h-[44px] inline-flex items-center justify-center px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold"
         >
           Open Chat

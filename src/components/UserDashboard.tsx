@@ -444,7 +444,7 @@ const formatTime = (seconds: number) => {
               : 'bg-white text-gray-700 border border-gray-200 hover:bg-gray-50'
           }`}
         >
-          <span> </span> Home / New Exchange
+          <span> </span> New Exchange
         </button>
 
         <button
