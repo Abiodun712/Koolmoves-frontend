@@ -16,12 +16,13 @@ import {
 } from 'lucide-react';
 import { InstallKoolMovezButton } from '../components/InstallKoolMovezButton';
 import RmbExchangeCalculator from '../components/RmbExchangeCalculator';
+import { AIR_PATH, EXCHANGE_PATH, SEA_PATH } from '../lib/customerRoutes';
 
 const navLinks = [
   { href: '/', label: 'Home' },
-  { href: '/dashboard', label: 'Exchange' },
-  { href: '/air-freight', label: 'Air Freight' },
-  { href: '/sea-freight', label: 'Sea Freight' },
+  { href: EXCHANGE_PATH, label: 'Exchange' },
+  { href: AIR_PATH, label: 'Air Freight' },
+  { href: SEA_PATH, label: 'Sea Freight' },
 ] as const;
 
 function BrandMark({ light = false }: { light?: boolean }) {
@@ -256,7 +257,7 @@ export default function LandingPage() {
               RMB
             </div>
             <Link
-              to="/dashboard"
+              to={EXCHANGE_PATH}
               className="mt-5 inline-flex items-center gap-1.5 text-sm font-bold text-emerald-700 group-hover:text-emerald-800"
             >
               Exchange RMB <ArrowRight size={14} />
@@ -275,7 +276,7 @@ export default function LandingPage() {
               China → → Nigeria
             </div>
             <Link
-              to="/air-freight"
+              to={AIR_PATH}
               className="mt-5 inline-flex items-center gap-1.5 text-sm font-bold text-emerald-700 group-hover:text-emerald-800"
             >
               Ship by Air <ArrowRight size={14} />
@@ -294,7 +295,7 @@ export default function LandingPage() {
               China → → Nigeria
             </div>
             <Link
-              to="/sea-freight"
+              to={SEA_PATH}
               className="mt-5 inline-flex items-center gap-1.5 text-sm font-bold text-emerald-700 group-hover:text-emerald-800"
             >
               Ship by Sea <ArrowRight size={14} />
@@ -516,7 +517,7 @@ export default function LandingPage() {
               <li>Weight-based freight</li>
             </ul>
             <Link
-              to="/air-freight"
+              to={AIR_PATH}
               className="mt-6 inline-flex items-center gap-1.5 text-sm font-bold text-emerald-700"
             >
               Explore Air Freight <ArrowRight size={14} />
@@ -534,7 +535,7 @@ export default function LandingPage() {
               <li>CBM-based freight</li>
             </ul>
             <Link
-              to="/sea-freight"
+              to={SEA_PATH}
               className="mt-6 inline-flex items-center gap-1.5 text-sm font-bold text-emerald-700"
             >
               Explore Sea Freight <ArrowRight size={14} />
@@ -603,13 +604,13 @@ export default function LandingPage() {
           <div>
             <p className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Services</p>
             <div className="mt-3 space-y-2 text-sm font-semibold">
-              <Link to="/dashboard" className="block text-slate-700 hover:text-[#0F172A]">
+              <Link to={EXCHANGE_PATH} className="block text-slate-700 hover:text-[#0F172A]">
                 RMB Exchange
               </Link>
-              <Link to="/air-freight" className="block text-slate-700 hover:text-[#0F172A]">
+              <Link to={AIR_PATH} className="block text-slate-700 hover:text-[#0F172A]">
                 Air Freight
               </Link>
-              <Link to="/sea-freight" className="block text-slate-700 hover:text-[#0F172A]">
+              <Link to={SEA_PATH} className="block text-slate-700 hover:text-[#0F172A]">
                 Sea Freight
               </Link>
             </div>

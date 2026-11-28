@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { supabase } from '../lib/supabaseClient';
+import { DASHBOARD_PATH, postLoginDestination } from '../lib/customerRoutes';
 import {
   DEVICE_UNLOCK_EXPLANATION,
   deviceUnlockMessage,
@@ -16,7 +17,9 @@ export const Login: React.FC = () => {
   const [deviceMessage, setDeviceMessage] = useState('');
   const [deviceLoading, setDeviceLoading] = useState(false);
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const deviceSupported = deviceUnlockSupported();
+  const nextPath = searchParams.get('next');
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -35,7 +38,7 @@ export const Login: React.FC = () => {
     }
 
     setMessage('Successfully logged in!');
-    await routeAfterSession(navigate);
+    await routeAfterSession(navigate, nextPath);
     setLoading(false);
   };
 
@@ -48,7 +51,7 @@ export const Login: React.FC = () => {
       setDeviceLoading(false);
       return;
     }
-    await routeAfterSession(navigate);
+    await routeAfterSession(navigate, nextPath);
     setDeviceLoading(false);
   };
 
@@ -155,18 +158,18 @@ export const Login: React.FC = () => {
   );
 };
 
-async function routeAfterSession(navigate: (path: string) => void) {
+async function routeAfterSession(navigate: (path: string) => void, next: string | null) {
   const {
     data: { user },
   } = await supabase.auth.getUser();
 
   if (!user) {
-    navigate('/home');
+    navigate(DASHBOARD_PATH);
     return;
   }
 
   const { data: profile } = await supabase.from('profiles').select('role').eq('user_id', user.id).single();
-  navigate(profile?.role === 'admin' ? '/admin' : '/home');
+  navigate(postLoginDestination(profile?.role, next));
 }
 
 export default Login;

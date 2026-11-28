@@ -2,12 +2,13 @@ import React from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { ArrowLeftRight, LayoutDashboard, Plane, Ship } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
+import { AIR_PATH, customerNavActive, DASHBOARD_PATH, EXCHANGE_PATH, SEA_PATH } from '../lib/customerRoutes';
 
 const NAV_ITEMS = [
-  { to: '/home', label: 'Dashboard', icon: LayoutDashboard },
-  { to: '/dashboard', label: 'Exchange', icon: ArrowLeftRight },
-  { to: '/air-freight', label: 'Air Freight', icon: Plane },
-  { to: '/sea-freight', label: 'Sea Freight', icon: Ship },
+  { to: DASHBOARD_PATH, label: 'Dashboard', icon: LayoutDashboard },
+  { to: EXCHANGE_PATH, label: 'Exchange', icon: ArrowLeftRight },
+  { to: AIR_PATH, label: 'Air', icon: Plane },
+  { to: SEA_PATH, label: 'Sea', icon: Ship },
 ] as const;
 
 function navLinkClass(active: boolean, compact: boolean) {
@@ -24,7 +25,7 @@ function navLinkClass(active: boolean, compact: boolean) {
 }
 
 /**
- * Single authenticated app navigation for /home, /dashboard, /air-freight, /sea-freight.
+ * Signed-in navigation for Dashboard, Exchange, Air, and Sea.
  * Uses React Router Links so the existing session is preserved.
  * Phones: compact top bar + bottom tabs. Tablet/desktop: existing top nav.
  */
@@ -44,7 +45,7 @@ export default function UserAppNav() {
       <header className="sticky top-0 z-30 border-b border-gray-200 bg-white/95 backdrop-blur-sm">
         <div className="max-w-4xl mx-auto px-4 py-3 md:space-y-3">
           <div className="flex items-center justify-between gap-3 min-w-0">
-            <Link to="/home" className="flex items-center gap-2 min-w-0">
+            <Link to={DASHBOARD_PATH} className="flex items-center gap-2 min-w-0">
               <div className="w-8 h-8 rounded-lg bg-[#0F172A] flex items-center justify-center shrink-0">
                 <span className="text-[11px] font-extrabold">
                   <span className="text-white">K</span>
@@ -69,10 +70,7 @@ export default function UserAppNav() {
 
           <nav className="hidden md:grid grid-cols-4 gap-1.5" aria-label="KoolMovez services">
             {NAV_ITEMS.map((item) => {
-              const active =
-                item.to === '/home'
-                  ? pathname === '/home' || pathname === '/profile' || pathname === '/support'
-                  : pathname === item.to;
+              const active = customerNavActive(item.to, pathname);
               const Icon = item.icon;
               return (
                 <Link
@@ -97,10 +95,7 @@ export default function UserAppNav() {
       >
         <div className="grid grid-cols-4 max-w-4xl mx-auto">
           {NAV_ITEMS.map((item) => {
-            const active =
-              item.to === '/home'
-                ? pathname === '/home' || pathname === '/profile' || pathname === '/support'
-                : pathname === item.to;
+            const active = customerNavActive(item.to, pathname);
             const Icon = item.icon;
             return (
               <Link

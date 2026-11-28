@@ -1,4 +1,4 @@
-import { Routes, Route } from "react-router-dom";
+import { Routes, Route, Navigate } from "react-router-dom";
 import OfflineBanner from "./components/OfflineBanner";
 import LandingPage from "./pages/LandingPage";
 import Login from "./pages/Login";
@@ -19,6 +19,7 @@ import UserDashboard from "./components/UserDashboard";
 import { UserAppLayout } from "./components/UserAppNav";
 import { RequireAuth, RequireAdmin } from "./components/RouteGuards";
 import { RecoveryGate } from "./components/RecoveryGate";
+import { AIR_PATH, EXCHANGE_PATH, SEA_PATH } from "./lib/customerRoutes";
 
 export default function App() {
   return (
@@ -43,9 +44,12 @@ export default function App() {
         <Route path="/home" element={<HomeDashboard />} />
         <Route path="/profile" element={<Profile />} />
         <Route path="/support" element={<Support />} />
-        <Route path="/dashboard" element={<UserDashboard />} />
-        <Route path="/air-freight" element={<AirFreightPlaceholder />} />
-        <Route path="/sea-freight" element={<SeaFreightPlaceholder />} />
+        <Route path="/exchange" element={<UserDashboard />} />
+        <Route path="/dashboard" element={<Navigate to={EXCHANGE_PATH} replace />} />
+        <Route path="/air" element={<AirFreightPlaceholder />} />
+        <Route path="/air-freight" element={<Navigate to={AIR_PATH} replace />} />
+        <Route path="/sea" element={<SeaFreightPlaceholder />} />
+        <Route path="/sea-freight" element={<Navigate to={SEA_PATH} replace />} />
       </Route>
 
       <Route

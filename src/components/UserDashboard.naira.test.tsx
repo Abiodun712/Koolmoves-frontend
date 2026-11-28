@@ -117,6 +117,10 @@ afterEach(async () => {
 describe('customer exchange Naira account', () => {
   it('keeps the receipt upload and hides every account until the button is clicked', async () => {
     await renderDashboard();
+    expect(container?.textContent).toContain('Exchange');
+    expect(container?.textContent).toContain('New Exchange');
+    expect(container?.textContent).not.toContain('Home / New Exchange');
+    expect(container?.textContent).not.toContain('Dashboard');
     expect(container?.textContent).toContain('Upload Proof of Payment');
     expect(container?.textContent).toContain('Request Naira account');
     expect(container?.querySelector('[data-testid="naira-account-number"]')).toBeNull();

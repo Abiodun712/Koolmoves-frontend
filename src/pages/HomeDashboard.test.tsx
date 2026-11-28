@@ -85,10 +85,22 @@ describe('HomeDashboard recent notifications', () => {
       await Promise.resolve();
     });
 
+    expect(container?.textContent).toContain('Welcome, Ada');
+    expect(container?.textContent).toContain('KM1');
+    expect(container?.textContent).toContain('ada@example.com');
+    expect(container?.textContent).toContain('0801');
+    expect(container?.querySelector('a[href="/profile"]')?.textContent).toContain('Profile');
+    expect(container?.querySelector('a[href="/exchange"]')?.textContent).toContain('Exchange');
+    expect(container?.querySelector('a[href="/air"]')?.textContent).toContain('Air');
+    expect(container?.querySelector('a[href="/sea"]')?.textContent).toContain('Sea');
+    expect(container?.querySelector('a[href="/dashboard"]')).toBeNull();
+
     const section = container.querySelector('[data-testid="recent-notifications"]');
     expect(section?.textContent).toContain('Recent notifications');
     expect(section?.textContent).not.toContain('Recent Activity');
     expect(section?.textContent).toContain('Exchange KMX-100000 for 80 RMB was submitted and is pending review.');
     expect(section?.textContent).toContain('Sea Freight packing request was submitted');
+    expect(section?.textContent).not.toContain('1111222233');
+    expect(section?.textContent).not.toMatch(/receipt/i);
   });
 });

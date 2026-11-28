@@ -1,6 +1,6 @@
 # Customer exchange
 
-The signed-in exchange screen is `/dashboard`. Submitting an exchange still saves an `exchange_requests` row. The Naira payment image receipt is still uploaded on that form and stored on the request as `receipts`. This change does not remove that step.
+The signed-in exchange screen is `/exchange`. Older links to `/dashboard` open that same screen. Submitting an exchange still saves an `exchange_requests` row. The Naira payment image receipt is still uploaded on that form and stored on the request as `receipts`. This change does not remove that step.
 
 Naira account details are hidden when the form opens. They appear only after the customer presses **Request Naira account**. The screen then shows one company account for that exchange. The other company accounts stay hidden.
 
@@ -24,7 +24,7 @@ After submit, the same function link stores the exchange reference on that assig
 
 ## Recent notifications
 
-`/home` is the customer dashboard. Its **Recent notifications** list is the existing activity feed on that page.
+`/home` is the customer Dashboard: personal details and the **Recent notifications** list. Exchange, Air (`/air`), and Sea (`/sea`) are separate pages. Older `/air-freight` and `/sea-freight` links open Air and Sea. `/profile` still holds the same details plus passkeys, and the Dashboard links to it.
 
 After an exchange is submitted, that customer's own `exchange_requests` row appears there as an exchange submission. The same list includes that customer's packing requests, shipments, and logistics payments. It does not add an admin dashboard or an admin notification list.
 
