@@ -165,6 +165,38 @@ describe('signed-in customer navigation', () => {
     expect(container?.textContent).toContain('Sea freight form');
   });
 
+  it('keeps the public freight and exchange pages separate from the signed-in forms', async () => {
+    auth.user = null;
+    await renderAt('/naira-to-rmb');
+    expect(container?.querySelector('h1')?.textContent).toBe('Naira to RMB exchange for Nigerian importers');
+    expect(container?.textContent).not.toContain('Exchange form');
+    expect(document.title).toBe('Naira to RMB Exchange for Nigerian Importers | KoolMovez');
+
+    await act(async () => {
+      root?.unmount();
+    });
+    container?.remove();
+    await renderAt('/air-freight-china-to-nigeria');
+    expect(container?.querySelector('h1')?.textContent).toBe('Air freight from China to Nigeria');
+    expect(container?.textContent).not.toContain('Air freight form');
+
+    await act(async () => {
+      root?.unmount();
+    });
+    container?.remove();
+    await renderAt('/sea-freight-china-to-nigeria');
+    expect(container?.querySelector('h1')?.textContent).toBe('Sea freight from China to Nigeria');
+    expect(container?.textContent).not.toContain('Sea freight form');
+
+    await act(async () => {
+      root?.unmount();
+    });
+    container?.remove();
+    await renderAt('/air-freight');
+    expect(container?.textContent).toContain('Login destination');
+    expect(container?.textContent).toContain('next=%2Fair');
+  });
+
   it('sends a signed-out exchange visit to login and remembers the exchange page', async () => {
     auth.user = null;
     await renderAt('/exchange');

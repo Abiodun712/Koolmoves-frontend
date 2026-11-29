@@ -56,7 +56,15 @@ export default defineConfig({
         cleanupOutdatedCaches: true,
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2,webmanifest}'],
         navigateFallback: '/index.html',
-        navigateFallbackDenylist: [/^\/api\//],
+        navigateFallbackDenylist: [
+          /^\/api\//,
+          /^\/robots\.txt$/,
+          /^\/sitemap\.xml$/,
+          /^\/naira-to-rmb(?:\.html)?$/,
+          /^\/air-freight-china-to-nigeria(?:\.html)?$/,
+          /^\/sea-freight-china-to-nigeria(?:\.html)?$/,
+          /^\/importer-guide(?:\.html)?$/,
+        ],
         runtimeCaching: [
           {
             urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith('/api/'),

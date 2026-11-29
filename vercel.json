@@ -1,9 +1,14 @@
 {
+  "cleanUrls": true,
   "crons": [
     { "path": "/api/telegram-worker", "schedule": "0 8 * * *" }
   ],
   "rewrites": [
-    { "source": "/((?!api/).*)", "destination": "/index.html" }
+    { "source": "/naira-to-rmb", "destination": "/naira-to-rmb.html" },
+    { "source": "/air-freight-china-to-nigeria", "destination": "/air-freight-china-to-nigeria.html" },
+    { "source": "/sea-freight-china-to-nigeria", "destination": "/sea-freight-china-to-nigeria.html" },
+    { "source": "/importer-guide", "destination": "/importer-guide.html" },
+    { "source": "/((?!api/|robots\\.txt$|sitemap\\.xml$).*)", "destination": "/index.html" }
   ],
   "headers": [
     {

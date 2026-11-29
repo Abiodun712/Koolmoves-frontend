@@ -10,7 +10,13 @@ import { capturePwaInstallPrompt } from './hooks/usePwaInstall'
 capturePwaInstallPrompt()
 registerSW({ immediate: true })
 
-createRoot(document.getElementById('root')!).render(
+const rootEl = document.getElementById('root')
+if (!rootEl) throw new Error('Root element missing')
+// The first HTML response for public pages already contains the copy.
+// JavaScript then mounts the app in the same node.
+rootEl.replaceChildren()
+
+createRoot(rootEl).render(
   <StrictMode>
     <BrowserRouter>
       <AuthProvider>
