@@ -57,3 +57,63 @@ describe('exchange request requires a Naira assignment SQL', () => {
     expect(normalized).not.toContain('delete from public.exchange_naira_assignments');
   });
 });
+
+describe('exchange request RMB receiving method SQL', () => {
+  const sql = readFileSync(
+    resolve(root, 'supabase/exchange_request_rmb_receive_method.sql'),
+    'utf8',
+  );
+  const normalized = sql.toLowerCase();
+
+  it('rejects a new insert that is missing the method or that method’s required details', () => {
+    expect(normalized).toContain('add column if not exists rmb_receive_method');
+    expect(normalized).toContain('before insert on public.exchange_requests');
+    expect(normalized).not.toContain('before insert or update');
+    expect(normalized).not.toContain('update public.exchange_requests');
+    expect(normalized).not.toContain('delete from public.exchange_requests');
+    expect(normalized).not.toContain('drop table');
+    expect(normalized).not.toContain('drop trigger if exists exchange_requests_require_receipt_and_rmb');
+    expect(normalized).not.toContain('drop trigger if exists exchange_requests_require_naira_assignment');
+    expect(normalized).not.toContain('create or replace function public.exchange_requests_require_receipt_and_rmb');
+    expect(normalized).not.toContain('create or replace function public.request_exchange_naira_account');
+    expect(normalized).not.toContain('create or replace function public.replace_exchange_naira_account');
+    expect(sql).toContain('Exchange request requires a proof of payment receipt');
+    expect(sql).toContain('Exchange request requires an RMB receiving method: bank, alipay, or wechat');
+
+    const bankAt = normalized.indexOf("method = 'bank'");
+    const alipayAt = normalized.indexOf("method = 'alipay'");
+    const wechatAt = normalized.indexOf("method = 'wechat'");
+    expect(bankAt).toBeGreaterThan(-1);
+    expect(alipayAt).toBeGreaterThan(bankAt);
+    expect(wechatAt).toBeGreaterThan(alipayAt);
+
+    const bankBlock = normalized.slice(bankAt, alipayAt);
+    expect(bankBlock).toContain('new.bank_name');
+    expect(bankBlock).toContain('new.recipient_name');
+    expect(bankBlock).toContain('new.rmb_account_number');
+    expect(bankBlock).toContain('new.qr_code');
+    expect(sql).toContain('Exchange request requires bank receiving details: bank name, account name, and account number');
+    expect(sql).toContain('Exchange request rejects a QR code for a bank account');
+
+    const alipayBlock = normalized.slice(alipayAt, wechatAt);
+    expect(alipayBlock).not.toContain('new.qr_code');
+    expect(alipayBlock).toContain('new.recipient_name');
+    expect(alipayBlock).toContain('new.rmb_account_number');
+    expect(alipayBlock).toContain("'alipay'");
+    expect(sql).toContain(
+      'Exchange request requires Alipay receiving details: recipient name and Alipay account. A QR code does not replace the Alipay account',
+    );
+
+    const wechatBlock = normalized.slice(wechatAt);
+    const qrAt = wechatBlock.indexOf('new.qr_code');
+    const raiseAt = wechatBlock.indexOf('exchange request requires wechat receiving details');
+    expect(qrAt).toBeGreaterThan(-1);
+    expect(raiseAt).toBeGreaterThan(qrAt);
+    expect(wechatBlock).toContain('new.recipient_name');
+    expect(wechatBlock).toContain('new.rmb_account_number');
+    expect(wechatBlock).toContain("'wechat'");
+    expect(sql).toContain(
+      'Exchange request requires WeChat receiving details: recipient name, WeChat ID or phone, and QR code',
+    );
+  });
+});

@@ -46,7 +46,10 @@ The form does not create or send an exchange request unless all of these are pre
 
 - A Naira account requested and shown for this exchange transaction. The **Request Naira account** control is labeled required. If it has not been requested, submit stays on the form, shows that message above the button, and moves focus back to **Request Naira account**. Nothing is inserted.
 - Proof of payment: a receipt file that finished uploading. An empty file chooser does not count. The stored value is `exchange_requests.receipts`.
-- RMB receiving details: bank or wallet name, recipient name, and account or wallet number, saved as `bank_name`, `recipient_name`, and `rmb_account_number`. The form has no payout-method choice, so those three fields are required together. The QR upload stays optional and does not replace them.
+- RMB receiving method. The customer chooses Bank account, Alipay, or WeChat first. Only that method's fields are shown and sent. Switching method does not send values entered for the previous method.
+  - Bank account: bank name, account name, and account number. There is no QR upload.
+  - Alipay: recipient name and Alipay account. The account can be a phone number, an email, or an Alipay ID. A QR code is optional and does not replace the account.
+  - WeChat: recipient name, WeChat ID or phone, and a QR code.
 
 If any of these are missing, the customer stays on the form. Each missing item gets a message next to that field, and focus moves to the first one. Nothing is inserted. **Request another account** is unchanged: it still asks for confirmation, keeps the paid-account warning, and replaces the account already shown for this same transaction.
 
@@ -54,8 +57,10 @@ Run `supabase/exchange_request_requires_receipt_and_rmb.sql` once, by hand, in t
 
 Run `supabase/exchange_request_requires_naira_account.sql` once, by hand, after `exchange_naira_assignment.sql` has already been applied. Do not re-run the earlier Naira, replace-account, or receipt SQL files. It adds `exchange_requests.transaction_key` if that column is missing and blocks a new insert that has no `exchange_naira_assignments` row for the same customer and transaction id. It does not replace `request_exchange_naira_account` or `replace_exchange_naira_account`. Until that file is applied, the form still blocks a submit with no shown account, but a direct insert can still save one. Apply it before relying on the new column: the form sends `transaction_key` on submit. This repository does not apply that file.
 
+When you are ready to enforce the receiving method in the database, run `supabase/exchange_request_rmb_receive_method.sql` once, by hand, after the receipt and Naira SQL files above. Do not re-run those files, and do not re-run `exchange_naira_assignment.sql`, `exchange_naira_replace_account.sql`, or `telegram_rate_autopost.sql`. The new file adds `exchange_requests.rmb_receive_method` if that column is missing. It does not rewrite existing rows, receipts, or past requests, and it does not drop the receipt or Naira triggers. A new insert must name `bank`, `alipay`, or `wechat` and include that method's details. A WeChat insert with no QR is rejected. An Alipay QR does not replace the Alipay account. A bank insert with a QR is rejected. The receipt check stays in force. Saved Alipay and WeChat rows store `Alipay` or `WeChat` in `bank_name` so a database that already requires `bank_name` still accepts them. The bank account name is stored in `recipient_name`. The account, Alipay account, or WeChat ID is stored in `rmb_account_number`. QR codes are stored in `qr_code`. Until this file is applied, the form still blocks an incomplete method, but a direct insert can still save one. This repository does not apply that file.
+
 ## SQL
 
 Run `supabase/exchange_naira_assignment.sql` once, by hand, in the SQL editor for project `qslfgnrivaacfwsojjhh`. Then run `supabase/exchange_naira_replace_account.sql` once, by hand, for the “request another account” switch. Then run `supabase/exchange_request_requires_naira_account.sql` once, by hand, so a direct insert also requires that assignment. This repository does not apply these files. No production env var, secret, webhook, or live config is changed.
 
-Until the first Naira file is applied, requesting an account leaves the details hidden. Receipt upload stays on the form. Submitting still requires a shown Naira account, proof of payment, and the RMB receiving details above.
+Until the first Naira file is applied, requesting an account leaves the details hidden. Receipt upload stays on the form. Submitting still requires a shown Naira account, proof of payment, and the RMB receiving method above.
