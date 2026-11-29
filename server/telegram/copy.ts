@@ -56,15 +56,23 @@ export function trackHelp(siteUrl: string): string {
 }
 
 export const RATE_POST_FOOTER = [
-  'To exchange Naira to RMB or Goods shipping, open Koolmovez here:',
+  'To exchange Naira to RMB, or for Goods shipping...',
+  'Open Koolmovez here:',
   'https://t.me/KoolmovezBot?startapp',
   '',
-  'To ask a question, report an issue, or get guidance, Click here:',
+  'To ask a question, report an issue, or get guidance...',
+  'Click here:',
   'https://t.me/KoolmovezBot',
 ].join('\n');
 
 export function broadcastBody(rateLine: string): string {
-  return ['KoolMovez published rate', rateLine, INDICATIVE_RATE_NOTE, RATE_POST_FOOTER].join('\n');
+  return [
+    'KoolMovez published rate',
+    rateLine,
+    INDICATIVE_RATE_NOTE,
+    '',
+    RATE_POST_FOOTER,
+  ].join('\n');
 }
 
 export function exchangeAlert(siteUrl: string, reference: string, status: string): string {
