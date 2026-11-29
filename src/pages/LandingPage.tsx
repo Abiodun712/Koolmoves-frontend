@@ -16,14 +16,7 @@ import {
 } from 'lucide-react';
 import { InstallKoolMovezButton } from '../components/InstallKoolMovezButton';
 import RmbExchangeCalculator from '../components/RmbExchangeCalculator';
-import { AIR_PATH, EXCHANGE_PATH, SEA_PATH } from '../lib/customerRoutes';
-
-const navLinks = [
-  { href: '/', label: 'Home' },
-  { href: EXCHANGE_PATH, label: 'Exchange' },
-  { href: AIR_PATH, label: 'Air Freight' },
-  { href: SEA_PATH, label: 'Sea Freight' },
-] as const;
+import { PUBLIC_NAV } from '../seo/publicSite';
 
 function BrandMark({ light = false }: { light?: boolean }) {
   return (
@@ -65,7 +58,7 @@ export default function LandingPage() {
           <BrandMark />
 
           <div className="hidden lg:flex items-center gap-7 text-sm font-semibold text-slate-600">
-            {navLinks.map((link) => (
+            {PUBLIC_NAV.map((link) => (
               <Link key={link.href} to={link.href} className="hover:text-[#0F172A] transition-colors">
                 {link.label}
               </Link>
@@ -106,7 +99,7 @@ export default function LandingPage() {
 
         {menuOpen ? (
           <div className="lg:hidden border-t border-slate-100 bg-white px-5 pb-5 pt-3 space-y-1">
-            {navLinks.map((link) => (
+            {PUBLIC_NAV.map((link) => (
               <Link
                 key={link.href}
                 to={link.href}
@@ -170,7 +163,8 @@ export default function LandingPage() {
                 </a>
               </div>
               <p className="mt-4 text-sm text-slate-500">
-                Built for Nigerians doing business between China and Nigeria.
+                Built for Nigerian importers doing business between China and Nigeria. Exchange Naira
+                to RMB here, then ship by air freight or sea freight.
               </p>
             </div>
 
@@ -257,7 +251,7 @@ export default function LandingPage() {
               RMB
             </div>
             <Link
-              to={EXCHANGE_PATH}
+              to="/naira-to-rmb"
               className="mt-5 inline-flex items-center gap-1.5 text-sm font-bold text-emerald-700 group-hover:text-emerald-800"
             >
               Exchange RMB <ArrowRight size={14} />
@@ -273,10 +267,10 @@ export default function LandingPage() {
               Move goods from China to Nigeria when speed matters.
             </p>
             <div className="mt-5 rounded-xl bg-slate-50 border border-slate-100 px-4 py-3 text-center text-xs font-bold text-slate-700">
-              China → → Nigeria
+              China to Nigeria
             </div>
             <Link
-              to={AIR_PATH}
+              to="/air-freight-china-to-nigeria"
               className="mt-5 inline-flex items-center gap-1.5 text-sm font-bold text-emerald-700 group-hover:text-emerald-800"
             >
               Ship by Air <ArrowRight size={14} />
@@ -292,10 +286,10 @@ export default function LandingPage() {
               Move larger shipments from China to Nigeria with a cost-effective freight option.
             </p>
             <div className="mt-5 rounded-xl bg-slate-50 border border-slate-100 px-4 py-3 text-center text-xs font-bold text-slate-700">
-              China → → Nigeria
+              China to Nigeria
             </div>
             <Link
-              to={SEA_PATH}
+              to="/sea-freight-china-to-nigeria"
               className="mt-5 inline-flex items-center gap-1.5 text-sm font-bold text-emerald-700 group-hover:text-emerald-800"
             >
               Ship by Sea <ArrowRight size={14} />
@@ -447,7 +441,7 @@ export default function LandingPage() {
             </h2>
             <p className="mt-4 text-sm sm:text-base text-slate-600 leading-relaxed max-w-md">
               Your shipment costs are calculated from the applicable freight rate, packing fee and
-              clearing/landing cost.
+              clearing/landing cost. The figures beside this text are an example, not a live quote.
             </p>
           </div>
           <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm">
@@ -517,7 +511,7 @@ export default function LandingPage() {
               <li>Weight-based freight</li>
             </ul>
             <Link
-              to={AIR_PATH}
+              to="/air-freight-china-to-nigeria"
               className="mt-6 inline-flex items-center gap-1.5 text-sm font-bold text-emerald-700"
             >
               Explore Air Freight <ArrowRight size={14} />
@@ -535,7 +529,7 @@ export default function LandingPage() {
               <li>CBM-based freight</li>
             </ul>
             <Link
-              to={SEA_PATH}
+              to="/sea-freight-china-to-nigeria"
               className="mt-6 inline-flex items-center gap-1.5 text-sm font-bold text-emerald-700"
             >
               Explore Sea Freight <ArrowRight size={14} />
@@ -604,14 +598,17 @@ export default function LandingPage() {
           <div>
             <p className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Services</p>
             <div className="mt-3 space-y-2 text-sm font-semibold">
-              <Link to={EXCHANGE_PATH} className="block text-slate-700 hover:text-[#0F172A]">
-                RMB Exchange
+              <Link to="/naira-to-rmb" className="block text-slate-700 hover:text-[#0F172A]">
+                Naira to RMB
               </Link>
-              <Link to={AIR_PATH} className="block text-slate-700 hover:text-[#0F172A]">
+              <Link to="/air-freight-china-to-nigeria" className="block text-slate-700 hover:text-[#0F172A]">
                 Air Freight
               </Link>
-              <Link to={SEA_PATH} className="block text-slate-700 hover:text-[#0F172A]">
+              <Link to="/sea-freight-china-to-nigeria" className="block text-slate-700 hover:text-[#0F172A]">
                 Sea Freight
+              </Link>
+              <Link to="/importer-guide" className="block text-slate-700 hover:text-[#0F172A]">
+                Importer Guide
               </Link>
             </div>
           </div>

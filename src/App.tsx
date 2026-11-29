@@ -1,6 +1,5 @@
 import { Routes, Route, Navigate } from "react-router-dom";
 import OfflineBanner from "./components/OfflineBanner";
-import LandingPage from "./pages/LandingPage";
 import Login from "./pages/Login";
 import ForgotPassword from "./pages/ForgotPassword";
 import ResetPassword from "./pages/ResetPassword";
@@ -20,14 +19,17 @@ import { UserAppLayout } from "./components/UserAppNav";
 import { RequireAuth, RequireAdmin } from "./components/RouteGuards";
 import { RecoveryGate } from "./components/RecoveryGate";
 import { AIR_PATH, EXCHANGE_PATH, SEA_PATH } from "./lib/customerRoutes";
+import { publicMarketingRoutes } from "./seo/PublicMarketingRoutes";
+import SeoRouteSync from "./seo/SeoRouteSync";
 
 export default function App() {
   return (
     <>
       <OfflineBanner />
       <RecoveryGate />
+      <SeoRouteSync />
       <Routes>
-      <Route path="/" element={<LandingPage />} />
+      {publicMarketingRoutes()}
       <Route path="/login" element={<Login />} />
       <Route path="/forgot-password" element={<ForgotPassword />} />
       <Route path="/reset-password" element={<ResetPassword />} />
