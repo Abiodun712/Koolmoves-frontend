@@ -36,9 +36,9 @@ export type PublicPage = {
 export const PUBLIC_PAGES: readonly PublicPage[] = [
   {
     path: '/',
-    title: 'KoolMovez — Naira to RMB and China to Nigeria Freight',
+    title: 'KoolMovez — Naira to RMB and China to Nigeria Shipping',
     description:
-      'Exchange Naira to RMB and ship goods from China to Nigeria by air or sea. Built for Nigerian importers.',
+      'Naira to RMB exchange and China to Nigeria shipping for Nigerian importers. Air or sea options for China importation.',
     h1: 'Naira to RMB. China to Nigeria. One Kool Platform.',
   },
   {

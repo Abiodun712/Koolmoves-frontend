@@ -163,8 +163,7 @@ export default function LandingPage() {
                 </a>
               </div>
               <p className="mt-4 text-sm text-slate-500">
-                Built for Nigerian importers doing business between China and Nigeria. Exchange Naira
-                to RMB here, then ship by air freight or sea freight.
+                Built for Nigerian importers handling China importation. Exchange Naira to RMB here, then use China to Nigeria shipping by air freight or sea freight.
               </p>
             </div>
 
