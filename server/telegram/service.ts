@@ -343,7 +343,7 @@ async function runAdmin(deps: TelegramDeps, config: TelegramConfig, adminUserId:
     const alerts = config.adminChatIds.length > 0 ? await deliverAlerts(deps, config, 10) : [];
     return json(200, { requeued, alerts: alerts.map(publicAlert), note: DELIVERY_NOTE });
   }
-  if (op.op === 'preview-rate') return previewRate(deps, config, adminUserId);
+  if (op.op === 'preview-rate') return previewRate(deps, adminUserId);
   if (op.op === 'confirm-rate') return confirmRate(deps, config, adminUserId, op.previewId);
   if (op.op === 'publish-saved-rate') return publishSavedRate(deps, config, adminUserId, op.previous);
   if (op.op === 'list-broadcasts') {
@@ -396,13 +396,13 @@ async function reply(deps: TelegramDeps, adminUserId: string, ticketId: string, 
   return json(200, { message: publicMessage(settled ?? claimed), note: DELIVERY_NOTE });
 }
 
-async function previewRate(deps: TelegramDeps, config: TelegramConfig, adminUserId: string) {
+async function previewRate(deps: TelegramDeps, adminUserId: string) {
   const rate = await deps.readPublishedRate().catch(() => null);
   if (!rate || rate.parsed.status !== 'ready') return json(409, { error: 'rate_unavailable' });
   const line = formatPlatformRateLine(rate.parsed.rate);
   if (!line) return json(409, { error: 'rate_unavailable' });
   const row = await deps.store.createPreview({
-    body: broadcastBody(config.siteUrl, line),
+    body: broadcastBody(line),
     rateLine: line,
     rateSnapshot: rate.raw,
     createdBy: adminUserId,
@@ -509,7 +509,7 @@ async function publishSavedRateChanges(
     }
     const row = await deps.store.enqueueChangedBroadcast({
       sourceChangeId: change.id,
-      body: broadcastBody(config.siteUrl, line),
+      body: broadcastBody(line),
       rateLine: line,
       rateSnapshot: change.rateValue.trim(),
       createdBy,
@@ -549,7 +549,7 @@ async function publishLiveRateIfChanged(
   }
   const row = await deps.store.enqueueChangedBroadcast({
     sourceChangeId: null,
-    body: broadcastBody(config.siteUrl, line),
+    body: broadcastBody(line),
     rateLine: line,
     rateSnapshot: rate.raw,
     createdBy: adminUserId,

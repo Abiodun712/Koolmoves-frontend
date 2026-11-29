@@ -5,19 +5,25 @@ import type { TelegramCallResult, TelegramClient } from './client';
 import { loadTelegramConfig, type TelegramConfig } from './config';
 import {
   MENU_INTRO,
+  RATE_POST_FOOTER,
   SUPPORT_ALREADY,
   SUPPORT_NOT_A_TICKET,
   SUPPORT_OPENED,
   SUPPORT_SAVED,
+  TEXT_ONLY,
   broadcastBody,
+  exchangeAlert,
   exchangeHelp,
+  logisticsAlert,
   logisticsHelp,
+  supportAlert,
   trackHelp,
 } from './copy';
 import { createMemoryTelegramStore } from './memoryStore';
 import { recordBusinessAlert, createTelegramService } from './service';
 import type { BusinessRecord } from './business';
 import type { PublishedRateRead } from './business';
+import { INDICATIVE_RATE_NOTE } from '../../src/lib/publishedExchangeRate.js';
 
 const TOKEN = '123456789:AAHexampleTokenValueForTestsOnly';
 const SECRET = 'test-webhook-secret-value';
@@ -461,7 +467,8 @@ describe('telegram admin and delivery', () => {
     expect(calls).toEqual([]);
     const preview = asJson(await (await service.admin(admin({ op: 'preview-rate' }))).json());
     expect(preview.preview).toMatchObject({ status: 'preview', delivered: false });
-    expect(preview.preview.body).toBe(broadcastBody('https://koolmovez.com', '1 RMB = ₦210'));
+    expect(preview.preview.body).toBe(broadcastBody('1 RMB = ₦210'));
+    expectApprovedRateFooter(preview.preview.body);
     expect(calls).toEqual([]);
 
     const confirmed = asJson(await (await service.admin(admin({ op: 'confirm-rate', previewId: preview.preview.id }))).json());
@@ -638,9 +645,9 @@ describe('immediate channel rate on save', () => {
     expect(calls).toHaveLength(1);
     expect(calls[0]).toMatchObject({
       chatId: '-1001234567890',
-      text: broadcastBody('https://koolmovez.com', '1 RMB = ₦215'),
+      text: broadcastBody('1 RMB = ₦215'),
     });
-    expect(calls[0].text).not.toMatch(/startapp|t\.me/i);
+    expectApprovedRateFooter(calls[0].text);
     expect(calls[0].text).not.toMatch(/packing|freight|clearing/i);
     setRate({ raw: '215', parsed: { status: 'ready', rate: 215 } });
     await service.admin(admin({ op: 'publish-saved-rate', previous: '210' }));
@@ -654,9 +661,9 @@ describe('immediate channel rate on save', () => {
       ['1 RMB = ₦215', 'sent'],
     ]);
     expect(calls.map((call) => call.text)).toEqual([
-      broadcastBody('https://koolmovez.com', '1 RMB = ₦215'),
-      broadcastBody('https://koolmovez.com', '1 RMB = ₦216'),
-      broadcastBody('https://koolmovez.com', '1 RMB = ₦215'),
+      broadcastBody('1 RMB = ₦215'),
+      broadcastBody('1 RMB = ₦216'),
+      broadcastBody('1 RMB = ₦215'),
     ]);
   });
 
@@ -686,7 +693,7 @@ describe('immediate channel rate on save', () => {
     setRate({ raw: '211', parsed: { status: 'ready', rate: 211 } });
     const first = asJson(await (await service.admin(admin({ op: 'publish-saved-rate', previous: '210' }))).json());
     expect(first.broadcasts[0]).toMatchObject({ status: 'sent', delivered: true, rateLine: '1 RMB = ₦211' });
-    expect(calls[0].text).toBe(broadcastBody('https://koolmovez.com', '1 RMB = ₦211'));
+    expect(calls[0].text).toBe(broadcastBody('1 RMB = ₦211'));
     const same = asJson(await (await service.admin(admin({ op: 'publish-saved-rate', previous: '211' }))).json());
     expect(same.broadcasts).toEqual([]);
     expect(calls).toHaveLength(1);
@@ -710,7 +717,7 @@ describe('immediate channel rate on save', () => {
     const next = asJson(await (await service.worker(worker())).json());
     expect(next.broadcasts[0]).toMatchObject({ status: 'needs_review', delivered: false });
     expect(calls).toHaveLength(2);
-    expect(calls[1].text).toBe(broadcastBody('https://koolmovez.com', '1 RMB = ₦212'));
+    expect(calls[1].text).toBe(broadcastBody('1 RMB = ₦212'));
   });
 
   it('refuses a channel post without a channel and still lets an admin publish a preview once', async () => {
@@ -739,7 +746,57 @@ describe('immediate channel rate on save', () => {
   });
 });
 
+const APPROVED_RATE_FOOTER = [
+  'To exchange Naira to RMB or Goods shipping, open Koolmovez here:',
+  'https://t.me/KoolmovezBot?startapp',
+  '',
+  'To ask a question, report an issue, or get guidance, Click here:',
+  'https://t.me/KoolmovezBot',
+].join('\n');
+
+function expectApprovedRateFooter(text: string): void {
+  expect(text.endsWith(`\n${APPROVED_RATE_FOOTER}`)).toBe(true);
+  expect(text.match(/https?:\/\/\S+/g)).toEqual([
+    'https://t.me/KoolmovezBot?startapp',
+    'https://t.me/KoolmovezBot',
+  ]);
+  expect(text).not.toMatch(/koolmovez\.com/i);
+}
+
 describe('approved copy and source boundaries', () => {
+  it('appends the two labeled subscriber links under the rate and drops the website footer', () => {
+    expect(RATE_POST_FOOTER).toBe(APPROVED_RATE_FOOTER);
+    const body = broadcastBody('1 RMB = ₦210');
+    expect(body).toBe(
+      ['KoolMovez published rate', '1 RMB = ₦210', INDICATIVE_RATE_NOTE, APPROVED_RATE_FOOTER].join('\n'),
+    );
+    expectApprovedRateFooter(body);
+    expect(body.match(/startapp/g)).toEqual(['startapp']);
+  });
+
+  it('keeps the Mini App link out of every other Telegram message', () => {
+    const copy = readFileSync(new URL('./copy.ts', import.meta.url), 'utf8');
+    expect(copy.match(/startapp/g)).toEqual(['startapp']);
+    const others = [
+      MENU_INTRO,
+      SUPPORT_OPENED,
+      SUPPORT_ALREADY,
+      SUPPORT_SAVED,
+      SUPPORT_NOT_A_TICKET,
+      TEXT_ONLY,
+      exchangeHelp('https://koolmovez.com'),
+      logisticsHelp('https://koolmovez.com'),
+      trackHelp('https://koolmovez.com'),
+      exchangeAlert('https://koolmovez.com', 'EX-1', 'pending'),
+      supportAlert('https://koolmovez.com', 'SUP-1', 'open'),
+      logisticsAlert('https://koolmovez.com', 'LG-1', 'pending_packing', 'air'),
+    ];
+    for (const text of others) {
+      expect(text).not.toMatch(/startapp/i);
+      expect(text).not.toContain('t.me/KoolmovezBot');
+    }
+  });
+
   it('does not put the bot token or Telegram API in the browser client', () => {
     const client = readFileSync(new URL('../../src/lib/telegramAdminClient.ts', import.meta.url), 'utf8');
     const dashboard = readFileSync(new URL('../../src/components/UserDashboard.tsx', import.meta.url), 'utf8');
