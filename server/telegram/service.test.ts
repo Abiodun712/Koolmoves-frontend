@@ -747,15 +747,19 @@ describe('immediate channel rate on save', () => {
 });
 
 const APPROVED_RATE_FOOTER = [
-  'To exchange Naira to RMB or Goods shipping, open Koolmovez here:',
+  'To exchange Naira to RMB, or for Goods shipping...',
+  'Open Koolmovez here:',
   'https://t.me/KoolmovezBot?startapp',
   '',
-  'To ask a question, report an issue, or get guidance, Click here:',
+  'To ask a question, report an issue, or get guidance...',
+  'Click here:',
   'https://t.me/KoolmovezBot',
 ].join('\n');
 
 function expectApprovedRateFooter(text: string): void {
-  expect(text.endsWith(`\n${APPROVED_RATE_FOOTER}`)).toBe(true);
+  expect(text.endsWith(`${INDICATIVE_RATE_NOTE}\n\n${APPROVED_RATE_FOOTER}`)).toBe(true);
+  expect(text).not.toContain('Welcome to KoolMovez');
+  expect(text).not.toContain('The latest rate is in the most recent post');
   expect(text.match(/https?:\/\/\S+/g)).toEqual([
     'https://t.me/KoolmovezBot?startapp',
     'https://t.me/KoolmovezBot',
@@ -764,11 +768,11 @@ function expectApprovedRateFooter(text: string): void {
 }
 
 describe('approved copy and source boundaries', () => {
-  it('appends the two labeled subscriber links under the rate and drops the website footer', () => {
+  it('leaves one blank line, then the rearranged footer, under the indicative rate', () => {
     expect(RATE_POST_FOOTER).toBe(APPROVED_RATE_FOOTER);
     const body = broadcastBody('1 RMB = ₦210');
     expect(body).toBe(
-      ['KoolMovez published rate', '1 RMB = ₦210', INDICATIVE_RATE_NOTE, APPROVED_RATE_FOOTER].join('\n'),
+      ['KoolMovez published rate', '1 RMB = ₦210', INDICATIVE_RATE_NOTE, '', APPROVED_RATE_FOOTER].join('\n'),
     );
     expectApprovedRateFooter(body);
     expect(body.match(/startapp/g)).toEqual(['startapp']);
