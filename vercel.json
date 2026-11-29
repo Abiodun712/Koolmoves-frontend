@@ -1,5 +1,4 @@
 {
-  "cleanUrls": true,
   "crons": [
     { "path": "/api/telegram-worker", "schedule": "0 8 * * *" }
   ],
