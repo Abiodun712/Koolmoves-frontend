@@ -15,8 +15,9 @@ export default function ImporterGuidePage() {
       </h1>
       <p className="mt-5 max-w-3xl text-base sm:text-lg text-slate-600 leading-relaxed">
         This is a plain guide to ship from China to Nigeria and import from China to Nigeria with
-        KoolMovez. It covers the warehouse handover, air versus sea, and pickup in Nigeria. It does
-        not state rates or transit times.
+        KoolMovez. It is written for people doing China importation who need a clear path from paying
+        a supplier to shipping goods to Nigeria. It covers the warehouse handover, air versus sea, and
+        pickup in Nigeria. It does not state rates or transit times.
       </p>
 
       <MarketingSection title="Warehouse handover in China">
