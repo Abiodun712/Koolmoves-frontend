@@ -17,11 +17,12 @@ import {
   EXCHANGE_SUBMIT_FIELD_ID,
   PAYMENT_PROOF_MISSING,
   checkExchangeSubmit,
+  rmbReceivingPayload,
   type ExchangeSubmitIssue,
+  type RmbReceiveMethod,
 } from '../lib/exchangeSubmitRequirements';
 export default function UserDashboard() {
   const  [currentView, setCurrentView] = useState<string>( 'form');
-  const [bankName, setBankName] = useState("") ;
 const [userKmid, setUserKmId] = useState( '');
 const [userProfile, setUserProfile] = useState<any>(null);
   const [rmbAmount, setRmbAmount] = useState<string>('');
@@ -57,12 +58,18 @@ const [nairaPhase, setNairaPhase] = useState<NairaAccountPhase>(() => {
   const [paymentProof, setPaymentProof] = useState<string>('');
   const [uploadingPayment, setUploadingPayment] = useState<boolean>(false);
 
-  const [recipientName, setRecipientName] = useState<string>('');
-  const [accountType, setAccountType] = useState<string>('Alipay');
-  const [rmbAccountNumber, setRmbAccountNumber] = useState<string>('');
-  
-  const [qrCodeProof, setQrCodeProof] = useState<string>('');
-  const [uploadingQr, setUploadingQr] = useState<boolean>(false);
+  const [receiveMethod, setReceiveMethod] = useState<RmbReceiveMethod | ''>('');
+  const [bankName, setBankName] = useState('');
+  const [bankAccountName, setBankAccountName] = useState('');
+  const [bankAccountNumber, setBankAccountNumber] = useState('');
+  const [alipayRecipientName, setAlipayRecipientName] = useState('');
+  const [alipayAccount, setAlipayAccount] = useState('');
+  const [alipayQr, setAlipayQr] = useState('');
+  const [wechatRecipientName, setWechatRecipientName] = useState('');
+  const [wechatId, setWechatId] = useState('');
+  const [wechatQr, setWechatQr] = useState('');
+  const [uploadingQr, setUploadingQr] = useState(false);
+  const [qrUploadFor, setQrUploadFor] = useState<'alipay' | 'wechat' | ''>('');
   
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [notification, setNotification] = useState<{ type: 'success' | 'error'; message: string; details?: string } | null>(null);
@@ -264,12 +271,7 @@ const formatTime = (seconds: number) => {
     }
   };
 
-  const handleAlphanumericChange = (val: string, setter: (v: string) => void) => {
-    const sanitized = val.replace(/[^a-zA-Z0-9\s]/g, '');
-    setter(sanitized);
-  };
-
-  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>, type: 'payment' | 'qr') => {
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>, type: 'payment' | 'alipay-qr' | 'wechat-qr') => {
     const file = e.target.files?.[0];
     if (!file) return;
     if (file.size < 1) {
@@ -286,8 +288,11 @@ const formatTime = (seconds: number) => {
       return;
     }
 
-    if (type === 'payment') setUploadingPayment(true);
-    else setUploadingQr(true);
+    if (type === 'payment') setUploadingPayment(true);
+    else {
+      setUploadingQr(true);
+      setQrUploadFor(type === 'alipay-qr' ? 'alipay' : 'wechat');
+    }
 
     try {
       const fileExt = file.name.split('.').pop();
@@ -318,15 +323,24 @@ const formatTime = (seconds: number) => {
           setPaymentProof(publicUrlData.publicUrl);
           setSubmitIssues((current) => current.filter((issue) => issue.field !== 'paymentProof'));
         } else {
-          setQrCodeProof(publicUrlData.publicUrl);
+          if (type === 'alipay-qr') {
+            setAlipayQr(publicUrlData.publicUrl);
+            setSubmitIssues((current) => current.filter((issue) => issue.field !== 'alipayQr'));
+          } else {
+            setWechatQr(publicUrlData.publicUrl);
+            setSubmitIssues((current) => current.filter((issue) => issue.field !== 'wechatQr'));
+          }
         }
       }
     } catch (err: any) {
       console.error('Upload exception:', err);
       alert('File upload error: ' + (err?.message || 'Unknown error'));
     } finally {
-      if (type === 'payment') setUploadingPayment(false);
-      else setUploadingQr(false);
+      if (type === 'payment') setUploadingPayment(false);
+      else {
+        setUploadingQr(false);
+        setQrUploadFor('');
+      }
     }
   };
 
@@ -334,14 +348,25 @@ const formatTime = (seconds: number) => {
     e.preventDefault();
     if (!rmbAmount) return;
 
-    const submitCheck = checkExchangeSubmit({
-      nairaAccountShown: Boolean(nairaAccount),
-      paymentProofUrl: paymentProof,
-      paymentUploadInProgress: uploadingPayment,
-      bankName,
-      recipientName,
-      accountNumber: rmbAccountNumber,
-    });
+    const receivingDraft = {
+      receiveMethod,
+      bankName,
+      bankAccountName,
+      bankAccountNumber,
+      alipayRecipientName,
+      alipayAccount,
+      alipayQrUrl: alipayQr,
+      wechatRecipientName,
+      wechatId,
+      wechatQrUrl: wechatQr,
+      qrUploadInProgress: uploadingQr && qrUploadFor === receiveMethod,
+    };
+    const submitCheck = checkExchangeSubmit({
+      nairaAccountShown: Boolean(nairaAccount),
+      paymentProofUrl: paymentProof,
+      paymentUploadInProgress: uploadingPayment,
+      ...receivingDraft,
+    });
     if (!submitCheck.ok) {
       setNotification(null);
       setSubmitIssues(submitCheck.issues);
@@ -388,10 +413,7 @@ const formatTime = (seconds: number) => {
       };
 
       if (paymentProof) payload.receipts = paymentProof;
-      if (qrCodeProof) payload.qr_code = qrCodeProof;
-      if (rmbAccountNumber.trim()) payload.rmb_account_number = rmbAccountNumber.trim();
-      if (recipientName.trim()) payload.recipient_name = recipientName.trim();
-      if (bankName.trim()) payload.bank_name = bankName.trim();
+      Object.assign(payload, rmbReceivingPayload(receivingDraft));
 
       const { error } = await supabase
         .from('exchange_requests')
@@ -436,10 +458,17 @@ const formatTime = (seconds: number) => {
         window.alert(successText);
 
         setRmbAmount('');
-        setRecipientName('');
-        setRmbAccountNumber('');
-        setQrCodeProof('');
-        setPaymentProof('');
+        setReceiveMethod('');
+        setBankName('');
+        setBankAccountName('');
+        setBankAccountNumber('');
+        setAlipayRecipientName('');
+        setAlipayAccount('');
+        setAlipayQr('');
+        setWechatRecipientName('');
+        setWechatId('');
+        setWechatQr('');
+        setPaymentProof('');
         setNairaTotal(0);
         fetchUserHistory();
         setCurrentView('history');
@@ -458,12 +487,23 @@ const formatTime = (seconds: number) => {
     }
   };
 
-  const nairaAccountError = submitIssues.find((issue) => issue.field === 'nairaAccount')?.message ?? '';
-  const paymentProofError = submitIssues.find((issue) => issue.field === 'paymentProof')?.message ?? '';
-  const bankNameError = submitIssues.find((issue) => issue.field === 'bankName')?.message ?? '';
-  const recipientNameError = submitIssues.find((issue) => issue.field === 'recipientName')?.message ?? '';
-  const accountNumberError = submitIssues.find((issue) => issue.field === 'accountNumber')?.message ?? '';
-  const rmbReceivingError = Boolean(bankNameError || recipientNameError || accountNumberError);
+  const issueMessage = (field: ExchangeSubmitIssue['field']) =>
+    submitIssues.find((issue) => issue.field === field)?.message ?? '';
+  const clearIssue = (field: ExchangeSubmitIssue['field']) => {
+    setSubmitIssues((current) => current.filter((issue) => issue.field !== field));
+  };
+  const selectReceiveMethod = (method: RmbReceiveMethod) => {
+    setReceiveMethod(method);
+    setSubmitIssues((current) =>
+      current.filter((issue) => issue.field === 'nairaAccount' || issue.field === 'paymentProof'),
+    );
+  };
+  const nairaAccountError = issueMessage('nairaAccount');
+  const paymentProofError = issueMessage('paymentProof');
+  const rmbReceivingError = submitIssues.some(
+    (issue) => issue.field !== 'nairaAccount' && issue.field !== 'paymentProof',
+  );
+  const fieldClass = 'w-full p-2.5 bg-white border border-[#E5E7EB] rounded-xl text-xs text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#10B981]';
 
   return (
     <div className="max-w-4xl mx-auto p-4 space-y-6">
@@ -679,95 +719,223 @@ const formatTime = (seconds: number) => {
               </div>
             </div>
 
-            {/* SECTION 4: RMB RECEIVING DETAILS & QR CODE */}
-            <div id="exchange-rmb-receiving" className={`p-4 bg-[#F8FAFC] rounded-2xl border space-y-3 ${rmbReceivingError ? 'border-red-400' : 'border-[#E5E7EB]'}`}>
-              <h4 className="text-xs font-bold text-[#0F172A] flex items-center gap-1.5">
-                <span> </span> RMB Receiving Account / Wallet & QR Code
-              </h4>
-              <p className="text-[11px] text-gray-600">Required. Enter the bank or wallet name, the recipient name, and the account or wallet number so we can send your RMB. A QR code is extra and does not replace these details.</p>
+            {/* SECTION 4: RMB RECEIVING METHOD */}
+            <div id="exchange-rmb-receiving" className={`p-4 bg-[#F8FAFC] rounded-2xl border space-y-3 ${rmbReceivingError ? 'border-red-400' : 'border-[#E5E7EB]'}`}>
+              <h4 className="text-xs font-bold text-[#0F172A]">How you receive RMB</h4>
+              <p className="text-[11px] text-gray-600">Choose Bank account, Alipay, or WeChat. Only the fields for that method are sent.</p>
+              <fieldset className="space-y-2">
+                <legend className="text-[11px] text-gray-600 font-medium">Receiving method <span className="text-red-600 font-semibold">Required</span></legend>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  {([
+                    ['bank', 'Bank account'],
+                    ['alipay', 'Alipay'],
+                    ['wechat', 'WeChat'],
+                  ] as const).map(([value, label]) => (
+                    <label key={value} className={`flex items-center gap-2 p-2.5 bg-white border rounded-xl text-xs font-semibold text-[#111827] cursor-pointer ${receiveMethod === value ? 'border-[#10B981] ring-2 ring-[#10B981]' : 'border-[#E5E7EB]'}`}>
+                      <input
+                        type="radio"
+                        name="rmb-receive-method"
+                        id={`exchange-rmb-method-${value}`}
+                        data-testid={`exchange-rmb-method-${value}`}
+                        value={value}
+                        checked={receiveMethod === value}
+                        aria-invalid={Boolean(issueMessage('receiveMethod'))}
+                        aria-describedby={issueMessage('receiveMethod') ? 'exchange-rmb-method-error' : undefined}
+                        onChange={() => selectReceiveMethod(value)}
+                      />
+                      {label}
+                    </label>
+                  ))}
+                </div>
+                {issueMessage('receiveMethod') && (
+                  <p id="exchange-rmb-method-error" role="alert" data-testid="exchange-rmb-method-error" className="text-[11px] font-semibold text-red-700">{issueMessage('receiveMethod')}</p>
+                )}
+              </fieldset>
 
-              <div className="space-y-3">
-                <div className="space-y-1">
-  <label htmlFor="exchange-bank-name" className="text-[11px] text-gray-600 font-medium">
-    Bank / Wallet Name <span className="text-red-600 font-semibold">Required</span>
-  </label>
-  <input
-    type="text"
-    id="exchange-bank-name"
-    data-testid="exchange-bank-name"
-    aria-invalid={Boolean(bankNameError)}
-    aria-describedby={bankNameError ? 'exchange-bank-name-error' : undefined}
-    placeholder="ICBC, Bank of China, Alipay, Wechat pay"
-    value={bankName}
-    onChange={(e) => { setBankName(e.target.value); setSubmitIssues((current) => current.filter((issue) => issue.field !== 'bankName')); }}
-    className="w-full p-2.5 bg-white border border-[#E5E7EB] rounded-lg text-sm text-gray-800 placeholder-gray-400 focus:outline-none focus:border-blue-500"
-  />
-  {bankNameError && (
-    <p id="exchange-bank-name-error" role="alert" data-testid="exchange-bank-name-error" className="text-[11px] font-semibold text-red-700">{bankNameError}</p>
-  )}
-</div>
+              {receiveMethod === 'bank' && (
+                <div className="space-y-3" data-testid="exchange-rmb-bank-fields">
+                  <div className="space-y-1">
+                    <label htmlFor="exchange-bank-name" className="text-[11px] text-gray-600 font-medium">Bank name <span className="text-red-600 font-semibold">Required</span></label>
+                    <input
+                      type="text"
+                      id="exchange-bank-name"
+                      data-testid="exchange-bank-name"
+                      aria-invalid={Boolean(issueMessage('bankName'))}
+                      aria-describedby={issueMessage('bankName') ? 'exchange-bank-name-error' : undefined}
+                      placeholder="ICBC, Bank of China"
+                      value={bankName}
+                      onChange={(e) => { setBankName(e.target.value); clearIssue('bankName'); }}
+                      className={fieldClass}
+                    />
+                    {issueMessage('bankName') && (
+                      <p id="exchange-bank-name-error" role="alert" data-testid="exchange-bank-name-error" className="text-[11px] font-semibold text-red-700">{issueMessage('bankName')}</p>
+                    )}
+                  </div>
+                  <div className="space-y-1">
+                    <label htmlFor="exchange-bank-account-name" className="text-[11px] text-gray-600 font-medium">Account name <span className="text-red-600 font-semibold">Required</span></label>
+                    <input
+                      type="text"
+                      id="exchange-bank-account-name"
+                      data-testid="exchange-bank-account-name"
+                      aria-invalid={Boolean(issueMessage('bankAccountName'))}
+                      aria-describedby={issueMessage('bankAccountName') ? 'exchange-bank-account-name-error' : undefined}
+                      placeholder="Name on the bank account"
+                      value={bankAccountName}
+                      onChange={(e) => { setBankAccountName(e.target.value); clearIssue('bankAccountName'); }}
+                      className={fieldClass}
+                    />
+                    {issueMessage('bankAccountName') && (
+                      <p id="exchange-bank-account-name-error" role="alert" data-testid="exchange-bank-account-name-error" className="text-[11px] font-semibold text-red-700">{issueMessage('bankAccountName')}</p>
+                    )}
+                  </div>
+                  <div className="space-y-1">
+                    <label htmlFor="exchange-bank-account-number" className="text-[11px] text-gray-600 font-medium">Account number <span className="text-red-600 font-semibold">Required</span></label>
+                    <input
+                      type="text"
+                      id="exchange-bank-account-number"
+                      data-testid="exchange-bank-account-number"
+                      aria-invalid={Boolean(issueMessage('bankAccountNumber'))}
+                      aria-describedby={issueMessage('bankAccountNumber') ? 'exchange-bank-account-number-error' : undefined}
+                      placeholder="Bank account number"
+                      value={bankAccountNumber}
+                      onChange={(e) => { setBankAccountNumber(e.target.value.replace(/[^a-zA-Z0-9\s]/g, '')); clearIssue('bankAccountNumber'); }}
+                      className={fieldClass}
+                    />
+                    {issueMessage('bankAccountNumber') && (
+                      <p id="exchange-bank-account-number-error" role="alert" data-testid="exchange-bank-account-number-error" className="text-[11px] font-semibold text-red-700">{issueMessage('bankAccountNumber')}</p>
+                    )}
+                  </div>
+                </div>
+              )}
 
-                <div className="space-y-1">
-                  <label htmlFor="exchange-recipient-name" className="text-[11px] text-gray-600 font-medium">Recipient Name (Chinese/English) <span className="text-red-600 font-semibold">Required</span></label>
-                  <input 
-                    type="text"
-                    id="exchange-recipient-name"
-                    data-testid="exchange-recipient-name"
-                    aria-invalid={Boolean(recipientNameError)}
-                    aria-describedby={recipientNameError ? 'exchange-recipient-name-error' : undefined}
-                    placeholder="Account Holder Name"
-                    value={recipientName}
-                    onChange={(e) => { setRecipientName(e.target.value); setSubmitIssues((current) => current.filter((issue) => issue.field !== 'recipientName')); }}
-                    className="w-full p-2.5 bg-white border border-[#E5E7EB] rounded-xl text-xs text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#10B981]"
-                  />
-                  {recipientNameError && (
-                    <p id="exchange-recipient-name-error" role="alert" data-testid="exchange-recipient-name-error" className="text-[11px] font-semibold text-red-700">{recipientNameError}</p>
-                  )}
-                </div>
+              {receiveMethod === 'alipay' && (
+                <div className="space-y-3" data-testid="exchange-rmb-alipay-fields">
+                  <div className="space-y-1">
+                    <label htmlFor="exchange-alipay-recipient" className="text-[11px] text-gray-600 font-medium">Recipient name <span className="text-red-600 font-semibold">Required</span></label>
+                    <input
+                      type="text"
+                      id="exchange-alipay-recipient"
+                      data-testid="exchange-alipay-recipient"
+                      aria-invalid={Boolean(issueMessage('alipayRecipientName'))}
+                      aria-describedby={issueMessage('alipayRecipientName') ? 'exchange-alipay-recipient-error' : undefined}
+                      placeholder="Name on the Alipay account"
+                      value={alipayRecipientName}
+                      onChange={(e) => { setAlipayRecipientName(e.target.value); clearIssue('alipayRecipientName'); }}
+                      className={fieldClass}
+                    />
+                    {issueMessage('alipayRecipientName') && (
+                      <p id="exchange-alipay-recipient-error" role="alert" data-testid="exchange-alipay-recipient-error" className="text-[11px] font-semibold text-red-700">{issueMessage('alipayRecipientName')}</p>
+                    )}
+                  </div>
+                  <div className="space-y-1">
+                    <label htmlFor="exchange-alipay-account" className="text-[11px] text-gray-600 font-medium">Alipay account <span className="text-red-600 font-semibold">Required</span></label>
+                    <input
+                      type="text"
+                      id="exchange-alipay-account"
+                      data-testid="exchange-alipay-account"
+                      aria-invalid={Boolean(issueMessage('alipayAccount'))}
+                      aria-describedby={issueMessage('alipayAccount') ? 'exchange-alipay-account-error exchange-alipay-account-hint' : 'exchange-alipay-account-hint'}
+                      placeholder="Phone, email, or Alipay ID"
+                      value={alipayAccount}
+                      onChange={(e) => { setAlipayAccount(e.target.value); clearIssue('alipayAccount'); }}
+                      className={fieldClass}
+                    />
+                    <p id="exchange-alipay-account-hint" className="text-[11px] text-gray-500">This can be a phone number, an email, or an Alipay ID.</p>
+                    {issueMessage('alipayAccount') && (
+                      <p id="exchange-alipay-account-error" role="alert" data-testid="exchange-alipay-account-error" className="text-[11px] font-semibold text-red-700">{issueMessage('alipayAccount')}</p>
+                    )}
+                  </div>
+                  <div className="space-y-2 pt-1">
+                    <label htmlFor="exchange-alipay-qr" className="text-[11px] text-gray-600 font-medium">Alipay QR code <span className="text-gray-500 font-semibold">Optional</span></label>
+                    <p className="text-[11px] text-gray-500">A QR code does not replace the Alipay account.</p>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      id="exchange-alipay-qr"
+                      data-testid="exchange-alipay-qr"
+                      aria-invalid={Boolean(issueMessage('alipayQr'))}
+                      aria-describedby={issueMessage('alipayQr') ? 'exchange-alipay-qr-error' : undefined}
+                      onChange={(e) => handleFileUpload(e, 'alipay-qr')}
+                      className="w-full p-2 bg-white border border-[#E5E7EB] rounded-xl text-xs text-[#111827] file:mr-4 file:py-1 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-[#0F172A] file:text-white hover:file:bg-[#1E293B]"
+                    />
+                    {issueMessage('alipayQr') && (
+                      <p id="exchange-alipay-qr-error" role="alert" className="text-[11px] font-semibold text-red-700">{issueMessage('alipayQr')}</p>
+                    )}
+                    {uploadingQr && qrUploadFor === 'alipay' && <p className="text-[11px] text-blue-600 font-semibold">Uploading QR code image...</p>}
+                    {alipayQr && (
+                      <div className="space-y-1">
+                        <p className="text-[11px] text-emerald-600 font-bold">QR Code image uploaded successfully!</p>
+                        <input type="text" readOnly value={alipayQr} className="w-full p-2 bg-gray-50 border border-[#E5E7EB] rounded-lg text-[10px] text-gray-500 truncate" />
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
 
-                <div className="space-y-1">
-                  <label htmlFor="exchange-rmb-account" className="text-[11px] text-gray-600 font-medium">Account / Wallet ID / Phone / Card No. <span className="text-red-600 font-semibold">Required</span></label>
-                  <input 
-                    type="text"
-                    id="exchange-rmb-account"
-                    data-testid="exchange-rmb-account"
-                    aria-invalid={Boolean(accountNumberError)}
-                    aria-describedby={accountNumberError ? 'exchange-rmb-account-error' : undefined}
-                    placeholder="Alipay ID, WeChat ID, or Bank No."
-                    value={rmbAccountNumber}
-                    onChange={(e) => { handleAlphanumericChange(e.target.value, setRmbAccountNumber); setSubmitIssues((current) => current.filter((issue) => issue.field !== 'accountNumber')); }}
-                    className="w-full p-2.5 bg-white border border-[#E5E7EB] rounded-xl text-xs text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#10B981]"
-                  />
-                  {accountNumberError && (
-                    <p id="exchange-rmb-account-error" role="alert" data-testid="exchange-rmb-account-error" className="text-[11px] font-semibold text-red-700">{accountNumberError}</p>
-                  )}
-                </div>
+              {receiveMethod === 'wechat' && (
+                <div className="space-y-3" data-testid="exchange-rmb-wechat-fields">
+                  <div className="space-y-1">
+                    <label htmlFor="exchange-wechat-recipient" className="text-[11px] text-gray-600 font-medium">Recipient name <span className="text-red-600 font-semibold">Required</span></label>
+                    <input
+                      type="text"
+                      id="exchange-wechat-recipient"
+                      data-testid="exchange-wechat-recipient"
+                      aria-invalid={Boolean(issueMessage('wechatRecipientName'))}
+                      aria-describedby={issueMessage('wechatRecipientName') ? 'exchange-wechat-recipient-error' : undefined}
+                      placeholder="Name on the WeChat account"
+                      value={wechatRecipientName}
+                      onChange={(e) => { setWechatRecipientName(e.target.value); clearIssue('wechatRecipientName'); }}
+                      className={fieldClass}
+                    />
+                    {issueMessage('wechatRecipientName') && (
+                      <p id="exchange-wechat-recipient-error" role="alert" data-testid="exchange-wechat-recipient-error" className="text-[11px] font-semibold text-red-700">{issueMessage('wechatRecipientName')}</p>
+                    )}
+                  </div>
+                  <div className="space-y-1">
+                    <label htmlFor="exchange-wechat-id" className="text-[11px] text-gray-600 font-medium">WeChat ID or phone <span className="text-red-600 font-semibold">Required</span></label>
+                    <input
+                      type="text"
+                      id="exchange-wechat-id"
+                      data-testid="exchange-wechat-id"
+                      aria-invalid={Boolean(issueMessage('wechatId'))}
+                      aria-describedby={issueMessage('wechatId') ? 'exchange-wechat-id-error' : undefined}
+                      placeholder="WeChat ID or phone number"
+                      value={wechatId}
+                      onChange={(e) => { setWechatId(e.target.value); clearIssue('wechatId'); }}
+                      className={fieldClass}
+                    />
+                    {issueMessage('wechatId') && (
+                      <p id="exchange-wechat-id-error" role="alert" data-testid="exchange-wechat-id-error" className="text-[11px] font-semibold text-red-700">{issueMessage('wechatId')}</p>
+                    )}
+                  </div>
+                  <div className="space-y-2 pt-1">
+                    <label htmlFor="exchange-wechat-qr" className="text-[11px] text-gray-600 font-medium">WeChat QR code <span className="text-red-600 font-semibold">Required</span></label>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      id="exchange-wechat-qr"
+                      data-testid="exchange-wechat-qr"
+                      aria-invalid={Boolean(issueMessage('wechatQr'))}
+                      aria-describedby={issueMessage('wechatQr') ? 'exchange-wechat-qr-error' : undefined}
+                      onChange={(e) => handleFileUpload(e, 'wechat-qr')}
+                      className="w-full p-2 bg-white border border-[#E5E7EB] rounded-xl text-xs text-[#111827] file:mr-4 file:py-1 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-[#0F172A] file:text-white hover:file:bg-[#1E293B]"
+                    />
+                    {issueMessage('wechatQr') && (
+                      <p id="exchange-wechat-qr-error" role="alert" data-testid="exchange-wechat-qr-error" className="text-[11px] font-semibold text-red-700">{issueMessage('wechatQr')}</p>
+                    )}
+                    {uploadingQr && qrUploadFor === 'wechat' && <p className="text-[11px] text-blue-600 font-semibold">Uploading QR code image...</p>}
+                    {wechatQr && (
+                      <div className="space-y-1">
+                        <p className="text-[11px] text-emerald-600 font-bold">QR Code image uploaded successfully!</p>
+                        <input type="text" readOnly value={wechatQr} className="w-full p-2 bg-gray-50 border border-[#E5E7EB] rounded-lg text-[10px] text-gray-500 truncate" />
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
 
-                <div className="space-y-2 pt-1">
-                  <label className="text-[11px] text-gray-600 font-medium">Upload QR Code Image (Optional)</label>
-                  <input 
-                    type="file"
-                    accept="image/*"
-                    onChange={(e) => handleFileUpload(e, 'qr')}
-                    className="w-full p-2 bg-white border border-[#E5E7EB] rounded-xl text-xs text-[#111827] file:mr-4 file:py-1 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-[#0F172A] file:text-white hover:file:bg-[#1E293B]"
-                  />
-                  {uploadingQr && <p className="text-[11px] text-blue-600 font-semibold">Uploading QR code image...</p>}
-                  {qrCodeProof && (
-                    <div className="space-y-1">
-                      <p className="text-[11px] text-emerald-600 font-bold"> QR Code image uploaded successfully!</p>
-                      <input 
-                        type="text"
-                        readOnly
-                        value={qrCodeProof}
-                        className="w-full p-2 bg-gray-50 border border-[#E5E7EB] rounded-lg text-[10px] text-gray-500 truncate"
-                      />
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            {submitIssues.length > 0 && (
+ {submitIssues.length > 0 && (
               <div role="alert" data-testid="exchange-submit-blocked" className="p-3 rounded-xl border border-red-200 bg-red-50 text-red-800 text-xs space-y-1">
                 <p className="font-bold">This exchange was not submitted.</p>
                 <ul className="list-disc pl-4 space-y-0.5">

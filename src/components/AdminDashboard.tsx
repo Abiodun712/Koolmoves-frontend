@@ -11,6 +11,8 @@ import {
 } from '../lib/publishedExchangeRate';
 import { Link, useNavigate } from 'react-router-dom';
 import {useAuth } from '../contexts/AuthContext';
+import { RmbReceivingDetails, RmbReceivingQrLink } from './RmbReceivingDetails';
+import { rmbReceivingSearchText } from '../lib/rmbReceivingDetails';
 export default function AdminDashboard() {
     const [requests, setRequests] = useState<any[]>([]);
     const [loading, setLoading] = useState<boolean>(true);
@@ -258,12 +260,12 @@ const handleLogout = async () => {
 
     const filteredRequests = requests.filter(req => {
         const matchesStatus = filterStatus === 'all' || req.status?.toLowerCase() === filterStatus.toLowerCase();
-        const matchesSearch =
-            (req.reference_number && req.reference_number.toLowerCase().includes(searchTerm.toLowerCase())) ||
-            (req.bank_name && req.bank_name.toLowerCase().includes(searchTerm.toLowerCase())) ||
-            (req.account_number && req.account_number.includes(searchTerm)) ||
-            (req.account_name && req.account_name.toLowerCase().includes(searchTerm.toLowerCase()));
-        return matchesStatus && matchesSearch;
+        const needle = searchTerm.toLowerCase();
+        const matchesSearch =
+            !needle ||
+            (req.reference_number && req.reference_number.toLowerCase().includes(needle)) ||
+            rmbReceivingSearchText(req).toLowerCase().includes(needle);
+        return matchesStatus && matchesSearch;
     });
 
     const getStatusBadge = (status: string) => {
@@ -406,7 +408,7 @@ const handleLogout = async () => {
             <div className="flex flex-col md:flex-row justify-between items-center gap-4 bg-slate-900/80 p-4 rounded-2xl border border-purple-500/30">
                 <input
                     type="text"
-                    placeholder="Search by ref, bank, account name..."
+                    placeholder="Search by ref, method, or account"
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
                     className="w-full md:w-80 p-2.5 bg-slate-950 border border-purple-500/40 rounded-xl text-xs text-white focus:outline-none focus:ring-2 focus:ring-cyan-400"
@@ -479,17 +481,13 @@ const handleLogout = async () => {
                                             </button>
                                         </td>
                                         <td className="p-4">
-                                            <div className="font-bold text-white">{req.bank_name}</div>
-                                            <div className="font-mono text-purple-200">{req.account_number}</div>
-                                            <div className="text-[10px] text-purple-400">{req.account_name}</div>
+                                            <RmbReceivingDetails request={req} variant="table" />
                                         </td>
                                         <td className="p-4 space-x-2">
                                             {req.receipts && (
                                                 <a href={req.receipts} target="_blank" rel="noreferrer" className="text-cyan-300 underline text-[11px]">Naira Proof</a>
                                             )}
-                                            {req.receiver_image && (
-                                                <a href={req.receiver_image} target="_blank" rel="noreferrer" className="text-pink-300 underline text-[11px]">Receiver QR</a>
-                                            )}
+                                            <RmbReceivingQrLink request={req} className="text-pink-300 underline text-[11px]" />
                                         </td>
                                         <td className="p-4">
                                             {getStatusBadge(req.status)}
@@ -553,10 +551,7 @@ const handleLogout = async () => {
         {selectedProfile.reference_number || "No Transaction"}
     </span>
 </div>
-                            <div className="p-3 bg-slate-950 rounded-xl border border-purple-900/50">
-                                <span className="text-[10px] text-purple-400 block">Receiving Destination</span>
-                                <span className="font-bold text-white mt-0.5 block">{selectedProfile.bank_name} - {selectedProfile.account_number}</span>
-                            </div>
+                            <RmbReceivingDetails request={selectedProfile} variant="panel" />
                         </div>
 
                         <button
@@ -631,37 +626,9 @@ const handleLogout = async () => {
         </div>
 
 
-        <div className="p-3 bg-slate-950 rounded-xl border border-purple-900/50">
-          <span className="text-xs text-purple-400 block">
-            Recipient Name
-          </span>
-          <span className="font-bold text-white">
-            {selectedRequest.recipient_name || "Not Provided"}
-          </span>
-        </div>
+        <RmbReceivingDetails request={selectedRequest} variant="panel" />
 
-
-        <div className="p-3 bg-slate-950 rounded-xl border border-purple-900/50">
-          <span className="text-xs text-purple-400 block">
-            Account Number
-          </span>
-          <span className="font-mono font-bold text-cyan-300">
-            {selectedRequest.account_number || "Not Provided"}
-          </span>
-        </div>
-
-
-        <div className="p-3 bg-slate-950 rounded-xl border border-purple-900/50">
-          <span className="text-xs text-purple-400 block">
-            Bank Name
-          </span>
-          <span className="font-bold text-white">
-            {selectedRequest.bank_name || "Not Provided"}
-          </span>
-        </div>
-
-
-        <div className="p-3 bg-slate-950 rounded-xl border border-purple-900/50">
+<div className="p-3 bg-slate-950 rounded-xl border border-purple-900/50">
           <span className="text-xs text-purple-400 block">
             Status
           </span>
@@ -705,26 +672,7 @@ const handleLogout = async () => {
           <span className="text-xs text-purple-400 block mb-1">
             Payment Receipt
           </span>
-          <div className="p-3 bg-slate-950 rounded-xl border border-purple-900/50">
-  <span className="text-xs text-purple-400 block mb-1">
-    RMB Receiving QR Code
-  </span>
-
-  {selectedRequest.receiver_image ? (
-    <a
-      href={selectedRequest.receiver_image}
-      target="_blank"
-      rel="noreferrer"
-      className="text-pink-300 underline font-semibold"
-    >
-      View RMB QR Code
-    </a>
-  ) : (
-    <span className="text-gray-400">
-      No QR code uploaded
-    </span>
-  )}
-</div>
+          
 
           {selectedRequest.receipts ? (
             <a
