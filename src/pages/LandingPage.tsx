@@ -141,7 +141,7 @@ export default function LandingPage() {
                 RMB Exchange · Air Freight · Sea Freight
               </p>
               <h1 className="text-[32px] sm:text-5xl lg:text-[56px] font-extrabold tracking-tight text-[#0F172A] leading-[1.08]">
-                Naira to RMB. China to Nigeria. One Kool Platform.
+                Naira to RMB. China to Nigeria Shipping. One Kool Platform.
               </h1>
               <p className="mt-5 text-base sm:text-lg text-slate-600 max-w-xl leading-relaxed">
                 Exchange Naira for RMB, move your goods from China to Nigeria by Air or Sea, on KoolMovez platform — in a Kool movez.

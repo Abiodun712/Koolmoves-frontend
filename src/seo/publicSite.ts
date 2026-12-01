@@ -39,7 +39,7 @@ export const PUBLIC_PAGES: readonly PublicPage[] = [
     title: 'KoolMovez — Naira to RMB and China to Nigeria Shipping',
     description:
       'Naira to RMB exchange and China to Nigeria shipping for Nigerian importers. Air or sea options for China importation.',
-    h1: 'Naira to RMB. China to Nigeria. One Kool Platform.',
+    h1: 'Naira to RMB. China to Nigeria Shipping. One Kool Platform.',
   },
   {
     path: '/naira-to-rmb',
