@@ -13,11 +13,13 @@ import {
   TEXT_ONLY,
   broadcastBody,
   exchangeAlert,
-  exchangeHelp,
+  FAQ_EXCHANGE,
+  FAQ_RATE,
+  FAQ_SHIP,
+  FAQ_TRACK,
   logisticsAlert,
-  logisticsHelp,
+  menuKeyboard,
   supportAlert,
-  trackHelp,
 } from './copy';
 import { createMemoryTelegramStore } from './memoryStore';
 import { recordBusinessAlert, createTelegramService } from './service';
@@ -226,19 +228,143 @@ describe('telegram webhook', () => {
     expect(JSON.stringify(outbound)).not.toContain('parse_mode');
   });
 
-  it('points Exchange, Logistics, and tracking at the existing website and does not invent a rate', async () => {
+  it('sends the approved FAQ answers from the private menu and does not quote a rate', async () => {
     const { service, calls } = harness();
     await service.webhook(webhook(privateMessage(1, 555001, '/help')));
-    await service.webhook(webhook(callback(2, 555001, 'exchange')));
-    await service.webhook(webhook(callback(3, 555001, 'logistics')));
-    await service.webhook(webhook(callback(4, 555001, 'track')));
-    const texts = calls.map((call) => call.text);
-    expect(texts).toContain(MENU_INTRO);
-    expect(texts).toContain(exchangeHelp('https://koolmovez.com'));
-    expect(texts).toContain(logisticsHelp('https://koolmovez.com'));
-    expect(texts).toContain(trackHelp('https://koolmovez.com'));
-    expect(texts.join('\n')).not.toMatch(/guaranteed|within \d|same[- ]day|instant|\d+\s*%/i);
-    expect(texts.join('\n')).not.toContain('₦');
+    expect(calls[0]?.text).toBe(MENU_INTRO);
+    expect(calls[0]?.replyMarkup).toEqual(menuKeyboard());
+    expect(menuKeyboard().inline_keyboard.map((row) => row.map((button) => button.text))).toEqual([
+      ['Exchange Naira to RMB'],
+      ['Ship goods (Air or Sea)'],
+      ['Latest rate'],
+      ['Track my request'],
+      ['Talk to support'],
+    ]);
+
+    const topics = [
+      ['exchange', FAQ_EXCHANGE],
+      ['ship', FAQ_SHIP],
+      ['rate', FAQ_RATE],
+      ['track', FAQ_TRACK],
+      ['logistics', FAQ_SHIP],
+    ] as const;
+    for (const [index, [data, answer]] of topics.entries()) {
+      await service.webhook(webhook(callback(index + 2, 555001, data)));
+      expect(calls.at(-1)?.text).toBe(answer);
+      expect(calls.at(-1)?.replyMarkup).toEqual(menuKeyboard());
+    }
+
+    const texts = calls.map((call) => call.text).join('\n');
+    expect(texts).not.toMatch(/guaranteed|within \d|same[- ]day|instant|\d+\s*%/i);
+    expect(texts).not.toContain('₦');
+    expect(texts).not.toContain('210');
+    expect(texts).not.toMatch(/1 RMB =/);
+    const listed = asJson(await (await service.admin(admin({ op: 'list-tickets' }))).json());
+    expect(listed.tickets).toEqual([]);
+  });
+
+  it('does not treat typed text as an FAQ answer or a support ticket', async () => {
+    const { service, calls } = harness();
+    const typed = ['Latest rate', 'Exchange Naira to RMB', 'Talk to support', 'What is the rate today?'];
+    for (const [index, text] of typed.entries()) {
+      await service.webhook(webhook(privateMessage(index + 1, 555001, text)));
+    }
+    expect(calls).toHaveLength(typed.length);
+    for (const call of calls) {
+      expect(call.text).toContain(SUPPORT_NOT_A_TICKET);
+      expect(call.text).not.toContain('https://t.me/KoolmovezBot?startapp');
+      expect(call.text).not.toBe(FAQ_RATE);
+      expect(call.text).not.toBe(FAQ_EXCHANGE);
+      expect(call.replyMarkup).toEqual(menuKeyboard());
+    }
+    const listed = asJson(await (await service.admin(admin({ op: 'list-tickets' }))).json());
+    expect(listed.tickets).toEqual([]);
+  });
+
+  it('stores a ticket only after Talk to support is tapped, including after an FAQ answer', async () => {
+    const { service, calls } = harness();
+    await service.webhook(webhook(callback(1, 555001, 'rate')));
+    expect(calls[0]?.text).toBe(FAQ_RATE);
+    expect(calls[0]?.replyMarkup).toEqual(menuKeyboard());
+    await service.webhook(webhook(privateMessage(2, 555001, 'please check my request')));
+    expect(calls[1]?.text).toContain(SUPPORT_NOT_A_TICKET);
+    let listed = asJson(await (await service.admin(admin({ op: 'list-tickets' }))).json());
+    expect(listed.tickets).toEqual([]);
+
+    await service.webhook(webhook(callback(3, 555001, 'support')));
+    expect(calls.at(-1)?.text).toBe(SUPPORT_OPENED);
+    await service.webhook(webhook(privateMessage(4, 555001, 'please check my request')));
+    expect(calls.at(-1)?.text).toBe(SUPPORT_SAVED);
+    listed = asJson(await (await service.admin(admin({ op: 'list-tickets' }))).json());
+    expect(listed.tickets).toHaveLength(1);
+    const ticket = asJson(await (await service.admin(admin({ op: 'ticket', ticketId: listed.tickets[0].id }))).json());
+    expect(ticket.messages).toHaveLength(1);
+    expect(ticket.messages[0].body).toBe('please check my request');
+  });
+
+  it('refuses photos and files without storing them as a ticket', async () => {
+    const { service, calls } = harness();
+    const photo = {
+      update_id: 1,
+      message: {
+        photo: [{ file_id: 'photo-file', file_unique_id: 'photo-file', width: 1, height: 1 }],
+        chat: { id: 555001, type: 'private' },
+        from: { id: 555001 },
+      },
+    };
+    const file = {
+      update_id: 2,
+      message: {
+        document: { file_id: 'doc-file', file_unique_id: 'doc-file', file_name: 'receipt.pdf' },
+        chat: { id: 555001, type: 'private' },
+        from: { id: 555001 },
+      },
+    };
+    await service.webhook(webhook(photo));
+    await service.webhook(webhook(file));
+    await service.webhook(webhook(callback(3, 555001, 'support')));
+    const captioned = {
+      update_id: 4,
+      message: {
+        photo: [{ file_id: 'photo-file-2', file_unique_id: 'photo-file-2', width: 1, height: 1 }],
+        caption: 'proof of payment',
+        chat: { id: 555001, type: 'private' },
+        from: { id: 555001 },
+      },
+    };
+    await service.webhook(webhook(captioned));
+    const customer = calls.filter((call) => call.chatId === '555001');
+    expect(customer.map((call) => call.text)).toEqual([TEXT_ONLY, TEXT_ONLY, SUPPORT_OPENED, TEXT_ONLY]);
+    expect(calls.some((call) => call.chatId !== '555001' && call.text.includes('proof of payment'))).toBe(false);
+    const listed = asJson(await (await service.admin(admin({ op: 'list-tickets' }))).json());
+    const ticket = asJson(await (await service.admin(admin({ op: 'ticket', ticketId: listed.tickets[0].id }))).json());
+    expect(ticket.messages).toEqual([]);
+    expect(JSON.stringify(ticket)).not.toContain('proof of payment');
+    expect(JSON.stringify(ticket)).not.toContain('receipt.pdf');
+  });
+
+  it('does not send the FAQ menu to a channel or a group', async () => {
+    const { service, calls } = harness();
+    const channel = await service.webhook(webhook({
+      update_id: 1,
+      channel_post: { text: '/start', chat: { id: -1001234567890, type: 'channel' } },
+    }));
+    const group = await service.webhook(webhook({
+      update_id: 2,
+      message: { text: '/menu', chat: { id: -100123, type: 'supergroup' } },
+    }));
+    const groupButton = await service.webhook(webhook({
+      update_id: 3,
+      callback_query: {
+        id: 'cb-group',
+        data: 'rate',
+        message: { chat: { id: -100123, type: 'supergroup' } },
+      },
+    }));
+    expect(channel.status).toBe(200);
+    expect(group.status).toBe(200);
+    expect(groupButton.status).toBe(200);
+    expect(calls).toEqual([]);
   });
 
   it('ignores a second open ticket attempt and a message sent before Talk to support', async () => {
@@ -778,9 +904,45 @@ describe('approved copy and source boundaries', () => {
     expect(body.match(/startapp/g)).toEqual(['startapp']);
   });
 
-  it('keeps the Mini App link out of every other Telegram message', () => {
+  it('keeps the Mini App link in the rate footer and the private FAQ answers only', () => {
     const copy = readFileSync(new URL('./copy.ts', import.meta.url), 'utf8');
-    expect(copy.match(/startapp/g)).toEqual(['startapp']);
+    expect(copy.match(/startapp/g)).toEqual(['startapp', 'startapp']);
+    expect(FAQ_EXCHANGE).toBe(APPROVED_FAQ_EXCHANGE);
+    expect(FAQ_SHIP).toBe(APPROVED_FAQ_SHIP);
+    expect(FAQ_RATE).toBe(APPROVED_FAQ_RATE);
+    expect(FAQ_TRACK).toBe(APPROVED_FAQ_TRACK);
+    expect(MENU_INTRO).toBe([
+      'KoolMovez',
+      'Exchange Naira for RMB, and move goods from China to Nigeria by Air or Sea, on the KoolMovez website.',
+      'The topics below have a fixed answer. This chat does not quote a live rate, approve a payment, or accept photos or receipts.',
+    ].join('\n'));
+    expect(MENU_INTRO).not.toMatch(/policy FAQ/i);
+    expect(SUPPORT_OPENED).toBe([
+      'A person on the KoolMovez team can read the next message you send in this chat.',
+      'Sending it does not approve a payment or change a request.',
+      'Exchange, freight, packing, and clearing costs stay on the website.',
+    ].join('\n'));
+    expect(SUPPORT_OPENED).not.toMatch(/policy FAQ/i);
+    for (const text of [FAQ_EXCHANGE, FAQ_SHIP, FAQ_RATE, FAQ_TRACK]) {
+      expect(text.match(/https?:\/\/\S+/g)).toEqual(['https://t.me/KoolmovezBot?startapp']);
+      expect(text).not.toContain('₦');
+      expect(text).not.toMatch(/1 RMB =/);
+    }
+    const body = broadcastBody('1 RMB = ₦210');
+    expect(body.match(/startapp/g)).toEqual(['startapp']);
+    expectApprovedRateFooter(body);
+    for (const phrase of [
+      'Ship goods (Air or Sea)',
+      'Latest rate',
+      'Track my request',
+      'Talk to support',
+      'CN-AIR',
+      'This chat cannot look up a request.',
+      'The topics below have a fixed answer.',
+      'Exchange Naira to RMB\n',
+    ]) {
+      expect(body).not.toContain(phrase);
+    }
     const others = [
       MENU_INTRO,
       SUPPORT_OPENED,
@@ -788,9 +950,6 @@ describe('approved copy and source boundaries', () => {
       SUPPORT_SAVED,
       SUPPORT_NOT_A_TICKET,
       TEXT_ONLY,
-      exchangeHelp('https://koolmovez.com'),
-      logisticsHelp('https://koolmovez.com'),
-      trackHelp('https://koolmovez.com'),
       exchangeAlert('https://koolmovez.com', 'EX-1', 'pending'),
       supportAlert('https://koolmovez.com', 'SUP-1', 'open'),
       logisticsAlert('https://koolmovez.com', 'LG-1', 'pending_packing', 'air'),
@@ -813,13 +972,49 @@ describe('approved copy and source boundaries', () => {
   });
 });
 
+const APPROVED_FAQ_EXCHANGE = `Exchange Naira to RMB
+Exchange Naira for RMB through your KoolMovez account. An exchange does not ship your goods unless you also choose Air Freight or Sea Freight.
+
+1. Create a KoolMovez account. You get a KM ID.
+2. Open Exchange and enter the RMB amount. The Naira total uses the rate locked when you create that request. A rate on the website or in the Telegram channel is indicative only.
+3. Request the Naira account for this exchange. Transfer the Naira total to the account shown on the form, then upload proof of payment.
+4. Choose how you want to receive RMB: bank account, Alipay, or WeChat, and enter the details that method asks for.
+5. Submit the request and follow it from My Requests in your account.
+
+The Naira account is shown in your account after you request it. This chat does not quote a rate, approve a payment, or accept photos or receipts.
+
+Open Koolmovez here:
+https://t.me/KoolmovezBot?startapp`;
+
+const APPROVED_FAQ_SHIP = `Ship goods (Air or Sea)
+Move goods from China to Nigeria by Air Freight or Sea Freight. Paying for a Naira to RMB exchange does not by itself create a shipment.
+
+1. Create a KoolMovez account and receive your KM ID.
+2. Give your supplier the China warehouse address shown in your account. Air goods go to the air warehouse (CN-AIR). Sea goods go to the sea warehouse (CN-SEA).
+3. After the goods are recorded, select them in your account, choose a Nigeria pickup warehouse, and request packing.
+4. When the shipment is finalized, the Nigeria pickup address is shown in your account. You collect the goods there.
+
+Air Freight is weight-based and is for goods where time matters. Sea Freight is CBM-based and is for larger or less urgent shipments. This chat does not quote a freight price, a transit time, or book a shipment.
+
+Open Koolmovez here:
+https://t.me/KoolmovezBot?startapp`;
+
+const APPROVED_FAQ_RATE = `Latest rate
+The latest published rate is in the most recent post in the KoolMovez Telegram channel, and on the KoolMovez website.
+
+That rate is indicative. The rate you pay is locked when you create an exchange request inside your account. This chat does not quote a live rate.
+
+Open Koolmovez here:
+https://t.me/KoolmovezBot?startapp`;
+
+const APPROVED_FAQ_TRACK = `Track my request
+This chat cannot look up a request.
+
+Sign in to your KoolMovez account. Exchange requests are in My Requests. Shipment status is on Air Freight and Sea Freight.
+
+Open Koolmovez here:
+https://t.me/KoolmovezBot?startapp`;
+
 function markupIsAllowlisted(markup: unknown): boolean {
-  if (typeof markup !== 'object' || markup === null) return false;
-  const rows = Reflect.get(markup, 'inline_keyboard');
-  if (!Array.isArray(rows)) return false;
-  const allowed = new Set(['exchange', 'logistics', 'track', 'support']);
-  return rows.every((row) =>
-    Array.isArray(row) &&
-    row.every((button) => typeof button?.callback_data === 'string' && allowed.has(button.callback_data)),
-  );
+  return JSON.stringify(markup) === JSON.stringify(menuKeyboard());
 }

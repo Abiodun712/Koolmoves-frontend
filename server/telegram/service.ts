@@ -11,12 +11,10 @@ import {
   TEXT_ONLY,
   broadcastBody,
   exchangeAlert,
-  exchangeHelp,
+  faqAnswer,
   logisticsAlert,
-  logisticsHelp,
   menuKeyboard,
   supportAlert,
-  trackHelp,
 } from './copy.js';
 import {
   alertIdentity,
@@ -135,9 +133,8 @@ export function createTelegramService(deps: TelegramDeps) {
     if (parsed.type === 'unreadable') return send(parsed.chatId, TEXT_ONLY);
     if (parsed.type === 'callback') {
       await answer(parsed.callbackId);
-      if (parsed.data === 'exchange') return send(parsed.chatId, exchangeHelp(config.siteUrl));
-      if (parsed.data === 'logistics') return send(parsed.chatId, logisticsHelp(config.siteUrl));
-      if (parsed.data === 'track') return send(parsed.chatId, trackHelp(config.siteUrl));
+      const faq = faqAnswer(parsed.data);
+      if (faq) return send(parsed.chatId, faq, menuKeyboard());
       const open = await store.openTicket(parsed.chatId);
       if (open) {
         await notifySupport(config, open.id);

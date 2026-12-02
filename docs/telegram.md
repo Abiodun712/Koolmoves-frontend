@@ -6,11 +6,11 @@ No bot token is in this repository. A previously exposed token is not used here 
 
 ## What a customer can do
 
-`/start`, `/help`, and `/menu` show four actions: Exchange, Logistics, Track my request, and Talk to support.
+`/start`, `/help`, and `/menu` show five buttons, in this order: Exchange Naira to RMB, Ship goods (Air or Sea), Latest rate, Track my request, and Talk to support.
 
-The replies use the website’s existing description: Naira to RMB, and Air or Sea freight from China to Nigeria. Exchange and logistics buttons send the existing website addresses (`/login`, `/dashboard`, `/air-freight`, `/sea-freight`). Those pages still require a normal KoolMovez sign-in. The chat does not sign anyone in, does not link a Telegram account to a KM ID, and does not look up a request.
+The first four buttons send a fixed answer stored in the server. The answer is not generated. It describes that topic and ends with `https://t.me/KoolmovezBot?startapp`. The same five buttons are attached to the answer. The chat does not sign anyone in, does not link a Telegram account to a KM ID, and does not look up a request. An older Logistics button still sends the ship-goods answer.
 
-The chat does not quote a rate. The website remains the place that shows the published rate. There is no policy FAQ in the product, so the bot says that and offers a person. It does not invent fees, a turnaround time, or a payment approval.
+The chat does not quote a live rate, a freight price, or a transit time. It does not approve a payment, and it does not accept photos or receipts. A published rate in the channel or on the website is indicative. The rate a customer pays is the rate locked when they create an exchange request in their account. Typing text that is not one of these buttons does not send an FAQ answer and does not open a ticket.
 
 Talk to support opens one ticket for that private chat. A later tap adds to the same open ticket. A retried Telegram update does not open a second ticket. A message sent before Talk to support is not stored. Photos and files are refused. Text is stored as text. The bot does not ask Telegram to interpret bold, links, or other formatting.
 
@@ -58,7 +58,7 @@ The daily cron in `vercel.json` (`0 8 * * *`) is only that recovery. On Vercel H
 
 ## Channel rate
 
-The number posted is the existing `site_settings` value `exchange_rate`, the same value the website calculator reads. It is formatted with the existing website line `1 RMB = ₦…`, plus the existing sentence that the rate is indicative and the final rate is locked when an exchange request is created. Under that sentence, the post appends two labeled links and does not append the website address from `TELEGRAM_SITE_URL`. The first link is `https://t.me/KoolmovezBot?startapp`, which opens the Mini App inside Telegram for exchanging Naira to RMB or goods shipping. The second is `https://t.me/KoolmovezBot`, which opens a private chat with @KoolmovezBot for a question, an issue, or guidance. That Mini App link is only in this rate-post footer. Packing, freight, and clearing amounts are not part of that setting, so they are not added to the post.
+The number posted is the existing `site_settings` value `exchange_rate`, the same value the website calculator reads. It is formatted with the existing website line `1 RMB = ₦…`, plus the existing sentence that the rate is indicative and the final rate is locked when an exchange request is created. Under that sentence, the post appends two labeled links and does not append the website address from `TELEGRAM_SITE_URL`. The first link is `https://t.me/KoolmovezBot?startapp`, which opens the Mini App inside Telegram for exchanging Naira to RMB or goods shipping. The second is `https://t.me/KoolmovezBot`, which opens a private chat with @KoolmovezBot for a question, an issue, or guidance. The same Mini App link is also at the end of each private-chat FAQ answer. It is not added to admin alerts or support replies. The rate-post footer wording is unchanged. Packing, freight, and clearing amounts are not part of that setting, so they are not added to the post.
 
 Saving a published rate on `/admin` writes `site_settings.exchange_rate` directly. When that save succeeds and the published number changed, the admin page posts it in the same action: it calls `/api/telegram-admin` with `publish-saved-rate`, and that request sends the channel message before it returns. The first attempt is that request. It does not wait, debounce, or collect later saves into one post.
 
@@ -151,9 +151,9 @@ The URL must be HTTPS on port 443. `allowed_updates` is only `message` and `call
 
 These checks were not run for this pull request. There is no claim that a phone or the production channel received a message.
 
-1. On a phone, open `@KoolmovezBot` and send `/start`. The four buttons appear. The text does not contain a naira amount.
-2. Tap Exchange, Logistics, and Track my request. Each reply links to the website. Opening a link while signed out goes to the existing sign-in page. Signing in still uses the password or passkey flow, unchanged.
-3. Send a sentence before tapping Talk to support. It should say the message was not sent to support.
+1. On a phone, open `@KoolmovezBot` and send `/start`. The five buttons appear in the order above. The text does not contain a naira amount.
+2. Tap Exchange Naira to RMB, Ship goods (Air or Sea), Latest rate, and Track my request. Each reply is the fixed answer for that button, ends with `https://t.me/KoolmovezBot?startapp`, and shows the same five buttons. None of the replies contains a naira amount, a freight price, or a transit time. The channel does not receive these replies.
+3. Send a sentence before tapping Talk to support. It should say the message was not sent to support, and it should not quote a rate.
 4. Tap Talk to support, then send a sentence. On `/admin/telegram`, one ticket appears with that sentence. Tap the button again from Telegram. A second ticket does not appear.
 5. Reply from the admin page. The phone shows the reply only if the status becomes “Delivered to Telegram”. A queued or failed status means the phone should not be expected to have it.
 6. Enable `pg_net` if needed, then insert `telegram_dispatch_config` as shown above. Reload `/admin/telegram`. Instant dispatch should say ready. Close the admin page.
@@ -172,4 +172,4 @@ These checks were not run for this pull request. There is no claim that a phone 
 
 ## What this does not do
 
-It does not link Telegram to a KoolMovez account, offer Telegram login, open a Mini App, call an AI model, or approve a payment. It does not change passkeys, password reset, the exchange form, or the freight forms. It does not depend on the separate in-app exchange notification work, and it does not run that migration. It does not generate a rate. It does not post a rate on a schedule, and it does not cap or merge how many changed rates can be posted in a day. It does not prove that a message arrived on a phone.
+It does not link Telegram to a KoolMovez account, offer Telegram login, call an AI model, or approve a payment. The private chat sends the existing Mini App link as text. It does not register a Mini App or change the rate-post footer. It does not change passkeys, password reset, the exchange form, or the freight forms. It does not depend on the separate in-app exchange notification work, and it does not run that migration. It does not generate a rate. It does not post a rate on a schedule, and it does not cap or merge how many changed rates can be posted in a day. It does not prove that a message arrived on a phone.
