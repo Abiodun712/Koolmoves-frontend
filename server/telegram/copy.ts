@@ -3,13 +3,13 @@ import { INDICATIVE_RATE_NOTE } from '../../src/lib/publishedExchangeRate.js';
 export const MENU_INTRO = [
   'KoolMovez',
   'Exchange Naira for RMB, and move goods from China to Nigeria by Air or Sea, on the KoolMovez website.',
-  'This chat can point you to the website and take a message for a person. It does not quote a live rate, list a policy FAQ, or approve a payment.',
+  'The topics below have a fixed answer. This chat does not quote a live rate, approve a payment, or accept photos or receipts.',
 ].join('\n');
 
 export const SUPPORT_OPENED = [
   'A person on the KoolMovez team can read the next message you send in this chat.',
   'Sending it does not approve a payment or change a request.',
-  'There is no policy FAQ in this chat. Exchange, freight, packing, and clearing costs stay on the website.',
+  'Exchange, freight, packing, and clearing costs stay on the website.',
 ].join('\n');
 
 export const SUPPORT_ALREADY =
@@ -23,36 +23,77 @@ export const SUPPORT_NOT_A_TICKET =
 
 export const TEXT_ONLY = 'Send a text message. This chat does not read photos, files, or payment receipts.';
 
-export function exchangeHelp(siteUrl: string): string {
-  return [
-    'Exchange Naira for RMB through your KoolMovez account.',
-    'The website shows the current published rate. This chat does not quote a rate.',
-    INDICATIVE_RATE_NOTE,
-    `Sign in: ${siteUrl}/login`,
-    `Exchange: ${siteUrl}/dashboard`,
-  ].join('\n');
-}
+const FAQ_LINK = ['Open Koolmovez here:', 'https://t.me/KoolmovezBot?startapp'].join('\n');
 
-export function logisticsHelp(siteUrl: string): string {
-  return [
-    'Move goods from China to Nigeria by Air Freight or Sea Freight.',
-    'See the applicable freight, packing and clearing/landing costs in your account.',
-    'This chat does not book a shipment.',
-    `Sign in: ${siteUrl}/login`,
-    `Air Freight: ${siteUrl}/air-freight`,
-    `Sea Freight: ${siteUrl}/sea-freight`,
-  ].join('\n');
-}
+export const FAQ_EXCHANGE = [
+  'Exchange Naira to RMB',
+  'Exchange Naira for RMB through your KoolMovez account. An exchange does not ship your goods unless you also choose Air Freight or Sea Freight.',
+  '',
+  '1. Create a KoolMovez account. You get a KM ID.',
+  '2. Open Exchange and enter the RMB amount. The Naira total uses the rate locked when you create that request. A rate on the website or in the Telegram channel is indicative only.',
+  '3. Request the Naira account for this exchange. Transfer the Naira total to the account shown on the form, then upload proof of payment.',
+  '4. Choose how you want to receive RMB: bank account, Alipay, or WeChat, and enter the details that method asks for.',
+  '5. Submit the request and follow it from My Requests in your account.',
+  '',
+  'The Naira account is shown in your account after you request it. This chat does not quote a rate, approve a payment, or accept photos or receipts.',
+  '',
+  FAQ_LINK,
+].join('\n');
 
-export function trackHelp(siteUrl: string): string {
-  return [
-    'This chat cannot look up a request.',
-    'Sign in with your KoolMovez account. Exchange history is on the exchange page. Shipment status is on Air Freight and Sea Freight.',
-    `Sign in: ${siteUrl}/login`,
-    `Exchange: ${siteUrl}/dashboard`,
-    `Air Freight: ${siteUrl}/air-freight`,
-    `Sea Freight: ${siteUrl}/sea-freight`,
-  ].join('\n');
+export const FAQ_SHIP = [
+  'Ship goods (Air or Sea)',
+  'Move goods from China to Nigeria by Air Freight or Sea Freight. Paying for a Naira to RMB exchange does not by itself create a shipment.',
+  '',
+  '1. Create a KoolMovez account and receive your KM ID.',
+  '2. Give your supplier the China warehouse address shown in your account. Air goods go to the air warehouse (CN-AIR). Sea goods go to the sea warehouse (CN-SEA).',
+  '3. After the goods are recorded, select them in your account, choose a Nigeria pickup warehouse, and request packing.',
+  '4. When the shipment is finalized, the Nigeria pickup address is shown in your account. You collect the goods there.',
+  '',
+  'Air Freight is weight-based and is for goods where time matters. Sea Freight is CBM-based and is for larger or less urgent shipments. This chat does not quote a freight price, a transit time, or book a shipment.',
+  '',
+  FAQ_LINK,
+].join('\n');
+
+export const FAQ_RATE = [
+  'Latest rate',
+  'The latest published rate is in the most recent post in the KoolMovez Telegram channel, and on the KoolMovez website.',
+  '',
+  'That rate is indicative. The rate you pay is locked when you create an exchange request inside your account. This chat does not quote a live rate.',
+  '',
+  FAQ_LINK,
+].join('\n');
+
+export const FAQ_TRACK = [
+  'Track my request',
+  'This chat cannot look up a request.',
+  '',
+  'Sign in to your KoolMovez account. Exchange requests are in My Requests. Shipment status is on Air Freight and Sea Freight.',
+  '',
+  FAQ_LINK,
+].join('\n');
+
+export const MENU_BUTTONS = [
+  { text: 'Exchange Naira to RMB', callback_data: 'exchange' },
+  { text: 'Ship goods (Air or Sea)', callback_data: 'ship' },
+  { text: 'Latest rate', callback_data: 'rate' },
+  { text: 'Track my request', callback_data: 'track' },
+  { text: 'Talk to support', callback_data: 'support' },
+] as const;
+
+export type MenuCallback = (typeof MENU_BUTTONS)[number]['callback_data'];
+export type CallbackName = MenuCallback | 'logistics';
+
+const FAQ_TEXT: Record<Exclude<CallbackName, 'support'>, string> = {
+  exchange: FAQ_EXCHANGE,
+  ship: FAQ_SHIP,
+  rate: FAQ_RATE,
+  track: FAQ_TRACK,
+  logistics: FAQ_SHIP,
+};
+
+export function faqAnswer(data: CallbackName): string | null {
+  if (data === 'support') return null;
+  return FAQ_TEXT[data];
 }
 
 export const RATE_POST_FOOTER = [
@@ -116,15 +157,8 @@ export function logisticsAlert(
 
 export function menuKeyboard(): { inline_keyboard: Array<Array<{ text: string; callback_data: string }>> } {
   return {
-    inline_keyboard: [
-      [
-        { text: 'Exchange', callback_data: 'exchange' },
-        { text: 'Logistics', callback_data: 'logistics' },
-      ],
-      [
-        { text: 'Track my request', callback_data: 'track' },
-        { text: 'Talk to support', callback_data: 'support' },
-      ],
-    ],
+    inline_keyboard: MENU_BUTTONS.map((button) => [
+      { text: button.text, callback_data: button.callback_data },
+    ]),
   };
 }

@@ -1,7 +1,9 @@
-const CALLBACKS = new Set(['exchange', 'logistics', 'track', 'support']);
+import { MENU_BUTTONS, type CallbackName } from './copy.js';
+
+const CALLBACKS = new Set<string>([...MENU_BUTTONS.map((button) => button.callback_data), 'logistics']);
 const COMMAND = /^\/(start|help|menu)(?:@[A-Za-z0-9_]+)?(?:\s|$)/i;
 
-export type CallbackName = 'exchange' | 'logistics' | 'track' | 'support';
+export type { CallbackName };
 
 export type ParsedUpdate =
   | { type: 'invalid' }
