@@ -37,7 +37,9 @@ describe('exchange screen boundaries', () => {
     expect(dashboard).not.toContain('9876543210');
     expect(dashboard).toContain('Upload Proof of Payment');
     expect(dashboard).toContain('payload.receipts = paymentProof');
+    expect(dashboard).toContain('EXCHANGE_RECEIPT_BUCKET');
     expect(dashboard).toContain("from('payment-receipts')");
+    expect(dashboard).not.toContain("from('receipts')");
     expect(dashboard).toContain('NairaAccountRequest');
     expect(dashboard).toContain('replaceExchangeNairaAccount');
     expect(dashboard).toContain('onRequestAnother={requestAnotherNairaAccount}');
