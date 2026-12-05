@@ -8,6 +8,7 @@ import {
   type Warehouse,
 } from '../types/warehouse';
 import AdminSeaShipments from './AdminSeaShipments';
+import { AdminInsightLinks } from './AdminInsightLinks';
 import { parseNonNegativeFeeInput, storedFeeToInput } from '../lib/logisticsSettings';
 
 type VerifiedUser = {
@@ -397,9 +398,10 @@ export default function AdminSeaFreight() {
           >
             Shipping Requests
           </Link>
+          <AdminInsightLinks />
           <Link
             to="/admin"
-            className="bg-purple-800/65 hover:bg-purple-700 text-cyan-200 px-4 py-2 rounded-xl text-xs font-semibold transition-all border border-purple-500/30 shadow"
+            className="inline-flex items-center min-h-11 bg-purple-800/65 hover:bg-purple-700 text-cyan-200 px-4 py-2 rounded-xl text-xs font-semibold transition-all border border-purple-500/30 shadow"
           >
             ← Exchange Admin
           </Link>

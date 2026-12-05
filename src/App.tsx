@@ -14,6 +14,9 @@ import AdminAirFreight from "./components/AdminAirFreight";
 import AdminSeaFreight from "./components/AdminSeaFreight";
 import AdminShippingRequests from "./components/AdminShippingRequests";
 import AdminTelegram from "./components/AdminTelegram";
+import AdminRegistrations from "./components/AdminRegistrations";
+import AdminVisits from "./components/AdminVisits";
+import { SitePageViewRecorder } from "./components/SitePageViewRecorder";
 import UserDashboard from "./components/UserDashboard";
 import { UserAppLayout } from "./components/UserAppNav";
 import { RequireAuth, RequireAdmin } from "./components/RouteGuards";
@@ -28,6 +31,7 @@ export default function App() {
       <OfflineBanner />
       <RecoveryGate />
       <SeoRouteSync />
+      <SitePageViewRecorder />
       <Routes>
       {publicMarketingRoutes()}
       <Route path="/login" element={<Login />} />
@@ -95,6 +99,24 @@ export default function App() {
         element={
           <RequireAdmin>
             <AdminTelegram />
+          </RequireAdmin>
+        }
+      />
+
+      <Route
+        path="/admin/registrations"
+        element={
+          <RequireAdmin>
+            <AdminRegistrations />
+          </RequireAdmin>
+        }
+      />
+
+      <Route
+        path="/admin/visits"
+        element={
+          <RequireAdmin>
+            <AdminVisits />
           </RequireAdmin>
         }
       />

@@ -5,6 +5,7 @@ import { supabase } from '../lib/supabaseClient';
 import { makeShipmentCode, parseRatePerKgFromFeeText } from '../lib/logisticsCosting';
 import { parseNonNegativeFeeInput, storedFeeToInput } from '../lib/logisticsSettings';
 import { normalizeWarehouse, type Warehouse } from '../types/warehouse';
+import { AdminInsightLinks } from './AdminInsightLinks';
 
 type RequestGood = {
   id: string;
@@ -451,9 +452,10 @@ export default function AdminShippingRequests() {
           >
             Sea Freight
           </Link>
+          <AdminInsightLinks />
           <Link
             to="/admin"
-            className="bg-purple-800/65 hover:bg-purple-700 text-cyan-200 px-4 py-2 rounded-xl text-xs font-semibold border border-purple-500/30"
+            className="inline-flex items-center min-h-11 bg-purple-800/65 hover:bg-purple-700 text-cyan-200 px-4 py-2 rounded-xl text-xs font-semibold border border-purple-500/30"
           >
             ← Exchange Admin
           </Link>

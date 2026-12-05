@@ -103,6 +103,8 @@ describe('AdminDashboard exchange rate', () => {
   it('posts a changed rate immediately and does not post the same rate again', async () => {
     vi.spyOn(window, 'alert').mockImplementation(() => {});
     await renderDashboard();
+    expect(container?.querySelector('a[href="/admin/registrations"]')?.textContent).toContain('Registrations');
+    expect(container?.querySelector('a[href="/admin/visits"]')?.textContent).toContain('Visits');
     expect(container?.textContent).toContain('posts that rate to the Telegram channel immediately');
     expect(container?.textContent).not.toContain('does not post the rate to Telegram');
     expect(rateInput().value).toBe('210');

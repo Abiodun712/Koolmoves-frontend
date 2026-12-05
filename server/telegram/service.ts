@@ -14,6 +14,7 @@ import {
   faqAnswer,
   logisticsAlert,
   menuKeyboard,
+  registrationAlert,
   supportAlert,
 } from './copy.js';
 import {
@@ -35,7 +36,7 @@ import { formatPlatformRateLine, isSamePublishedRate, publishedRateLine } from '
 import type { BusinessRecord, PublishedRateRead } from './business.js';
 
 const DELIVERY_NOTE =
-  'A saved exchange, logistics, or support request starts an automatic Telegram send. A changed exchange rate is posted in that save, not on a timer. Only status sent means delivered. queued, sending, failed, needs_review, cancelled, preview, and stored are not delivered. Retry undelivered is recovery, not the normal path.';
+  'A saved exchange, logistics, support, or registration record starts an automatic Telegram send to the private admin chats. A changed exchange rate is posted in that save, not on a timer. Only status sent means delivered. queued, sending, failed, needs_review, cancelled, preview, and stored are not delivered. Retry undelivered is recovery, not the normal path.';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -597,13 +598,18 @@ async function deliverAlerts(deps: TelegramDeps, config: TelegramConfig, limit: 
 }
 
 async function alertText(deps: TelegramDeps, config: TelegramConfig, row: AlertRow): Promise<string | null> {
+  if (row.kind === 'registration') {
+    const identity = alertIdentity('registration', row.recordKey);
+    if (!identity) return null;
+    return registrationAlert(config.siteUrl, identity.recordKey);
+  }
   if (row.kind === 'support_request') {
     const ticket = await deps.store.getTicket(row.recordKey);
     if (!ticket) return null;
     return supportAlert(config.siteUrl, ticket.id, ticket.status);
   }
   const record = await deps.loadBusinessRecord(row.kind, row.recordKey);
-  if (!record) return null;
+  if (!record || record.kind === 'registration') return null;
   return record.kind === 'exchange_request'
     ? exchangeAlert(config.siteUrl, record.recordKey, record.status)
     : logisticsAlert(config.siteUrl, record.recordKey, record.status, record.freightType ?? 'unknown');

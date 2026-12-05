@@ -10,6 +10,7 @@ import {
   unchangedRateSaveNotice,
 } from '../lib/publishedExchangeRate';
 import { Link, useNavigate } from 'react-router-dom';
+import { AdminInsightLinks } from './AdminInsightLinks';
 import {useAuth } from '../contexts/AuthContext';
 import { RmbReceivingDetails, RmbReceivingQrLink } from './RmbReceivingDetails';
 import { rmbReceivingSearchText } from '../lib/rmbReceivingDetails';
@@ -317,6 +318,7 @@ const handleLogout = async () => {
     >
         Telegram
     </Link>
+    <AdminInsightLinks />
     <button
         onClick={fetchAdminData}
         className="bg-purple-800/65 hover:bg-purple-700 text-cyan-200 px-4 py-2 rounded-xl text-xs font-semibold transition-all border border-purple-500/30 shadow"

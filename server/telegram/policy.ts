@@ -88,15 +88,16 @@ export function settleSingle(input: {
 }
 
 export function alertIdentity(
-  kind: 'exchange_request' | 'logistics_request' | 'support_request',
+  kind: 'exchange_request' | 'logistics_request' | 'support_request' | 'registration',
   recordKey: string,
 ): {
   dedupeKey: string;
   recordKey: string;
 } | null {
-  if (kind === 'exchange_request') {
+  if (kind === 'exchange_request' || kind === 'registration') {
     if (!EXCHANGE_KEY.test(recordKey)) return null;
-    return { dedupeKey: `exchange:${recordKey}`, recordKey };
+    const prefix = kind === 'registration' ? 'registration' : 'exchange';
+    return { dedupeKey: `${prefix}:${recordKey}`, recordKey };
   }
   if (!LOGISTICS_KEY.test(recordKey)) return null;
   const key = recordKey.toLowerCase();

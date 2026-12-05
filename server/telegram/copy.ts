@@ -138,6 +138,16 @@ export function supportAlert(siteUrl: string, reference: string, status: string)
   ].join('\n');
 }
 
+export function registrationAlert(siteUrl: string, kmId: string): string {
+  return [
+    'New registration',
+    `Ref: ${kmId}`,
+    'Type: registration',
+    'Status: verified',
+    `Admin: ${siteUrl}/admin/registrations`,
+  ].join('\n');
+}
+
 export function logisticsAlert(
   siteUrl: string,
   reference: string,

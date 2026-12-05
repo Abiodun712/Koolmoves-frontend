@@ -148,6 +148,37 @@ describe('supabase alert outbox', () => {
     expect(((await again.json()) as { alerts: unknown[] }).alerts).toEqual([]);
     expect(calls).toHaveLength(3);
   });
+
+  it('delivers a registration alert from the outbox without reading a profile or the channel', async () => {
+    const calls: string[] = [];
+    const alerts = [
+      alertRow({
+        id: 'ffffffff-ffff-4fff-8fff-ffffffffffff',
+        dedupeKey: 'registration:KM-A2B3',
+        kind: 'registration',
+        recordKey: 'KM-A2B3',
+        createdAt: '2026-11-26T10:00:00.000Z',
+      }),
+      alertRow({
+        id: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
+        dedupeKey: `exchange:${EXCHANGE_KEY}`,
+        kind: 'exchange_request',
+        recordKey: EXCHANGE_KEY,
+        createdAt: '2026-11-26T10:05:00.000Z',
+      }),
+    ];
+    const { service } = workerHarness(alerts, calls);
+    const response = await service.worker(workerRequest());
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as { alerts: Array<{ kind: string; status: string; recordKey: string }> };
+    expect(body.alerts.map((row) => row.kind)).toEqual(['registration', 'exchange_request']);
+    expect(body.alerts.every((row) => row.status === 'sent')).toBe(true);
+    expect(calls[0]).toContain('Type: registration');
+    expect(calls[0]).toContain('Ref: KM-A2B3');
+    expect(calls[0]).not.toContain('person@example.com');
+    expect(calls[1]).toContain('Type: exchange');
+    expect(calls[1]).toContain(`Ref: ${EXCHANGE_KEY}`);
+  });
 });
 
 function workerHarness(alerts: Row[], calls: string[]) {
