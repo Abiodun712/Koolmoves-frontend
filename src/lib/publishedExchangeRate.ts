@@ -78,6 +78,9 @@ export function shouldPostSavedRate(previous: unknown, next: unknown): boolean {
 export const RATE_SAVE_UNCHANGED =
   'Exchange rate saved. The rate did not change, so it was not posted to Telegram.';
 
+export const RATE_SAVE_REFUSED =
+  'Enter a positive exchange rate. Nothing was saved, and nothing was posted to Telegram.';
+
 export const RATE_SAVE_NOT_A_RATE =
   'Exchange rate saved. That value is not a published rate, so it was not posted to Telegram.';
 

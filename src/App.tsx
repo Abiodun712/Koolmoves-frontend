@@ -10,6 +10,7 @@ import Support from "./pages/Support";
 import AirFreightPlaceholder from "./pages/AirFreightPlaceholder";
 import SeaFreightPlaceholder from "./pages/SeaFreightPlaceholder";
 import AdminDashboard from "./components/AdminDashboard";
+import AdminBanks from "./components/AdminBanks";
 import AdminAirFreight from "./components/AdminAirFreight";
 import AdminSeaFreight from "./components/AdminSeaFreight";
 import AdminShippingRequests from "./components/AdminShippingRequests";
@@ -59,6 +60,15 @@ export default function App() {
         element={
           <RequireAdmin>
             <AdminDashboard />
+          </RequireAdmin>
+        }
+      />
+
+      <Route
+        path="/admin/banks"
+        element={
+          <RequireAdmin>
+            <AdminBanks />
           </RequireAdmin>
         }
       />

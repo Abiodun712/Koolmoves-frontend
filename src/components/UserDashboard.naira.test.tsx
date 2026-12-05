@@ -22,6 +22,7 @@ const { calls, inserts, rpc, poolState } = vi.hoisted(() => {
   const poolState = {
     assignedIndex: 0,
     onlyOne: false,
+    failNairaUpload: false,
     accounts: [
       { bank_name: 'Shown Bank', account_name: 'KoolMovez Collections', account_number: '1111222233' },
       { bank_name: 'Other Bank', account_name: 'Other Collections', account_number: '2222333344' },
@@ -91,9 +92,19 @@ vi.mock('../lib/supabaseClient', () => {
       from: (table: string) => builder(table),
       rpc,
       storage: {
-        from: () => ({
-          upload: async () => ({ error: null }),
+        from: (bucket: string) => ({
+          upload: async (path: string) => {
+            calls.push(`upload:${bucket}:${path}`);
+            if (poolState.failNairaUpload && bucket === 'exchange-payment-receipts') {
+              return { error: { message: 'bucket missing' } };
+            }
+            return { error: null };
+          },
           getPublicUrl: () => ({ data: { publicUrl: 'https://cdn.example/receipt.png' } }),
+          createSignedUrl: async (path: string, expiresIn: number) => {
+            calls.push(`sign:${bucket}:${expiresIn}:${path}`);
+            return { data: { signedUrl: `https://signed.example/${expiresIn}/${path}` }, error: null };
+          },
         }),
       },
     },
@@ -225,6 +236,7 @@ beforeEach(() => {
   rpc.mockClear();
   poolState.assignedIndex = 0;
   poolState.onlyOne = false;
+  poolState.failNairaUpload = false;
   sessionStorage.clear();
   vi.stubGlobal('alert', vi.fn());
 });
@@ -289,7 +301,10 @@ describe('customer exchange Naira account', () => {
     await submitForm(container as HTMLElement);
 
     const payload = (inserts[0] as Array<Record<string, unknown>>)[0];
-    expect(payload.receipts).toBe('https://cdn.example/receipt.png');
+    expect(payload.receipts).toMatch(/^user-1\/naira\/.+\.png$/);
+    expect(String(payload.receipts)).not.toMatch(/^https?:/);
+    expect(calls.some((call) => call.startsWith('upload:exchange-payment-receipts:'))).toBe(true);
+    expect(calls.some((call) => call.startsWith('upload:receipts:'))).toBe(false);
     expect(payload.rmb_receive_method).toBe('alipay');
     expect(payload.bank_name).toBe('Alipay');
     expect(payload.recipient_name).toBe('Ada Chen');
@@ -681,7 +696,10 @@ describe('exchange submit requires a shown Naira account, proof, and RMB receivi
 
     expect(inserts).toHaveLength(1);
     const payload = (inserts[0] as Array<Record<string, unknown>>)[0];
-    expect(payload.receipts).toBe('https://cdn.example/receipt.png');
+    expect(payload.receipts).toMatch(/^user-1\/naira\/.+\.png$/);
+    expect(String(payload.receipts)).not.toMatch(/^https?:/);
+    expect(calls.some((call) => call.startsWith('upload:exchange-payment-receipts:'))).toBe(true);
+    expect(calls.some((call) => call.startsWith('upload:receipts:'))).toBe(false);
     expect(payload.rmb_receive_method).toBe('bank');
     expect(payload.bank_name).toBe('ICBC');
     expect(payload.recipient_name).toBe('Li Wei');
@@ -689,6 +707,20 @@ describe('exchange submit requires a shown Naira account, proof, and RMB receivi
     expect(payload.qr_code).toBeUndefined();
     expect(payload.transaction_key).toBe(transactionKeyFrom('rpc:request_exchange_naira_account:'));
     expect(container?.textContent).toContain('View Receipt');
+    const receiptLink = container?.querySelector('[data-testid="customer-naira-receipt"]');
+    expect(receiptLink?.getAttribute('href')).toBe(`https://signed.example/3600/${String(payload.receipts)}`);
     expect(container?.textContent).not.toContain('This exchange was not submitted.');
+  });
+
+  it('does not store a receipt URL when the private upload fails', async () => {
+    poolState.failNairaUpload = true;
+    await renderDashboard();
+    await revealAccount();
+    const proof = container?.querySelector('#exchange-payment-proof') as HTMLInputElement;
+    await chooseFile(proof, new File(['png'], 'naira-receipt.png', { type: 'image/png' }));
+    expect(container?.textContent).not.toContain('Receipt image uploaded successfully');
+    expect(calls.some((call) => call.startsWith('upload:exchange-payment-receipts:'))).toBe(true);
+    expect(calls.some((call) => call.startsWith('upload:receipts:'))).toBe(false);
+    expect(calls.some((call) => call.startsWith('upload:payment-receipts:'))).toBe(false);
   });
 });

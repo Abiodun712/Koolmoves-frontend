@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import AdminDashboard from './AdminDashboard';
 import { telegramAdmin } from '../lib/telegramAdminClient';
-import { RATE_SAVE_SENT, RATE_SAVE_UNCHANGED } from '../lib/publishedExchangeRate';
+import { RATE_SAVE_REFUSED, RATE_SAVE_SENT, RATE_SAVE_UNCHANGED } from '../lib/publishedExchangeRate';
 
 vi.mock('../contexts/AuthContext', () => ({
   useAuth: () => ({ logout: vi.fn() }),
@@ -123,5 +123,23 @@ describe('AdminDashboard exchange rate', () => {
     expect(upserts).toEqual(['211', '211']);
     expect(telegramAdmin).toHaveBeenCalledTimes(1);
     expect(window.alert).toHaveBeenCalledWith(RATE_SAVE_UNCHANGED);
+  });
+
+  it('refuses to save a blank, zero, or invalid rate and does not post it', async () => {
+    vi.spyOn(window, 'alert').mockImplementation(() => {});
+    await renderDashboard();
+
+    for (const value of ['', '0', '-5', 'abc']) {
+      await setRate(value);
+      const save = [...(container?.querySelectorAll('button') ?? [])].find((button) => button.textContent === 'Save Rate');
+      await act(async () => {
+        save?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      });
+    }
+
+    expect(upserts).toEqual([]);
+    expect(telegramAdmin).not.toHaveBeenCalled();
+    expect(window.alert).toHaveBeenCalledWith(RATE_SAVE_REFUSED);
+    expect(window.alert).toHaveBeenCalledTimes(4);
   });
 });

@@ -59,6 +59,14 @@ Run `supabase/exchange_request_requires_naira_account.sql` once, by hand, after 
 
 When you are ready to enforce the receiving method in the database, run `supabase/exchange_request_rmb_receive_method.sql` once, by hand, after the receipt and Naira SQL files above. Do not re-run those files, and do not re-run `exchange_naira_assignment.sql`, `exchange_naira_replace_account.sql`, or `telegram_rate_autopost.sql`. The new file adds `exchange_requests.rmb_receive_method` if that column is missing. It does not rewrite existing rows, receipts, or past requests, and it does not drop the receipt or Naira triggers. A new insert must name `bank`, `alipay`, or `wechat` and include that method's details. A WeChat insert with no QR is rejected. An Alipay QR does not replace the Alipay account. A bank insert with a QR is rejected. The receipt check stays in force. Saved Alipay and WeChat rows store `Alipay` or `WeChat` in `bank_name` so a database that already requires `bank_name` still accepts them. The bank account name is stored in `recipient_name`. The account, Alipay account, or WeChat ID is stored in `rmb_account_number`. QR codes are stored in `qr_code`. Until this file is applied, the form still blocks an incomplete method, but a direct insert can still save one. This repository does not apply that file.
 
+## Payment receipt storage
+
+The customer Naira proof and the admin RMB proof are files in the private bucket `exchange-payment-receipts`. A new upload stores the object path on `exchange_requests.receipts` or `exchange_requests.rmb_payment_proof`. The screen opens that file with a one-hour signed link. The upload uses that one bucket. It does not try a second bucket, and it does not save a public URL for a file that was stored somewhere else.
+
+Older requests may already have a public `https` URL in those columns. Those links still open as stored. QR codes and freight goods photos stay on the public `payment-receipts` bucket.
+
+Run `supabase/exchange_payment_receipts.sql` once, by hand, in the SQL editor after this change is merged. Do not apply it before merge. Do not re-run earlier SQL files. This repository does not apply that file. Until it is applied, a new receipt upload can fail because the private bucket is not there yet. Existing public receipt links keep working.
+
 ## SQL
 
 Run `supabase/exchange_naira_assignment.sql` once, by hand, in the SQL editor for project `qslfgnrivaacfwsojjhh`. Then run `supabase/exchange_naira_replace_account.sql` once, by hand, for the “request another account” switch. Then run `supabase/exchange_request_requires_naira_account.sql` once, by hand, so a direct insert also requires that assignment. This repository does not apply these files. No production env var, secret, webhook, or live config is changed.
