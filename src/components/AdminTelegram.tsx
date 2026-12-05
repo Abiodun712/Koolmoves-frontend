@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { AdminInsightLinks } from './AdminInsightLinks';
 import { loadTelegramAdminPage, telegramAdmin } from '../lib/telegramAdminClient';
 import { deliveryStatusLabel } from '../lib/telegramStatus';
 
@@ -116,9 +117,12 @@ export default function AdminTelegram() {
             Support inbox, private new-request alerts, and an approved channel rate post.
           </p>
         </div>
-        <Link to="/admin" className="bg-purple-800/65 text-cyan-100 px-4 py-2 rounded-xl text-xs font-semibold border border-purple-500/30 h-fit">
-          ← Exchange Admin
-        </Link>
+        <div className="flex items-center gap-2 flex-wrap">
+          <AdminInsightLinks />
+          <Link to="/admin" className="inline-flex items-center min-h-11 bg-purple-800/65 text-cyan-100 px-4 py-2 rounded-xl text-xs font-semibold border border-purple-500/30 h-fit">
+            ← Exchange Admin
+          </Link>
+        </div>
       </div>
 
       <section className="p-5 bg-slate-900/90 rounded-2xl border border-purple-500/40 space-y-2">
@@ -142,8 +146,8 @@ export default function AdminTelegram() {
         <h2 className="text-xs uppercase tracking-wider text-purple-300 font-bold">New request alerts</h2>
         <p className="text-xs text-slate-300">
           {status?.immediateDispatch === 'ready'
-            ? 'Exchange, logistics, and support alerts send automatically when the record is saved. This page can stay closed.'
-            : 'Exchange and logistics alerts wait until automatic dispatch is configured. Support alerts still send from the bot webhook. Nothing here is delivered yet.'}
+            ? 'Exchange, logistics, support, and registration alerts send automatically to the private admin chats when the record is saved. Registration is not posted to the channel. This page can stay closed.'
+            : 'Exchange, logistics, and registration alerts wait until automatic dispatch is configured. Support alerts still send from the bot webhook. Nothing here is delivered yet.'}
         </p>
         <div className="flex flex-wrap gap-2">
           <button type="button" disabled={busy} onClick={() => run({ op: 'reconcile' }, 'Missed requests were queued for automatic delivery. Not delivered yet.')} className="px-3 py-2 rounded-xl bg-slate-800 text-xs font-semibold">

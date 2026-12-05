@@ -68,6 +68,18 @@ vi.mock('./components/AdminTelegram', () => ({
   default: () => <div>Admin telegram</div>,
 }));
 
+vi.mock('./components/AdminRegistrations', () => ({
+  default: () => <div>Admin registrations</div>,
+}));
+
+vi.mock('./components/AdminVisits', () => ({
+  default: () => <div>Admin visits</div>,
+}));
+
+vi.mock('./lib/sitePageViews', () => ({
+  recordSitePageView: vi.fn(async () => {}),
+}));
+
 vi.mock('./pages/Login', async () => {
   const { useLocation } = await import('react-router-dom');
   return {
@@ -212,5 +224,36 @@ describe('signed-in customer navigation', () => {
     expect(navLabels()).not.toEqual(expect.arrayContaining(['Dashboard', 'Exchange', 'Air', 'Sea']));
     expect(container?.textContent).not.toContain('Dashboard page');
     expect(container?.textContent).not.toContain('Recent notifications');
+  });
+
+  it('opens registrations and visits for an admin and keeps a customer out', async () => {
+    auth.role = 'admin';
+    await renderAt('/admin/registrations');
+    expect(container?.textContent).toContain('Admin registrations');
+    expect(container?.textContent).not.toContain('Dashboard page');
+
+    await act(async () => {
+      root?.unmount();
+    });
+    container?.remove();
+    await renderAt('/admin/visits');
+    expect(container?.textContent).toContain('Admin visits');
+
+    auth.role = 'customer';
+    await act(async () => {
+      root?.unmount();
+    });
+    container?.remove();
+    await renderAt('/admin/registrations');
+    expect(container?.textContent).toContain('Dashboard page');
+    expect(container?.textContent).not.toContain('Admin registrations');
+
+    await act(async () => {
+      root?.unmount();
+    });
+    container?.remove();
+    await renderAt('/admin/visits');
+    expect(container?.textContent).toContain('Dashboard page');
+    expect(container?.textContent).not.toContain('Admin visits');
   });
 });

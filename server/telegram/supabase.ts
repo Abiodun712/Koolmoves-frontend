@@ -38,7 +38,7 @@ const STATUSES = new Set<DeliveryStatus>([
   'cancelled',
 ]);
 
-const ALERT_KINDS = new Set<AlertKind>(['exchange_request', 'logistics_request', 'support_request']);
+const ALERT_KINDS = new Set<AlertKind>(['exchange_request', 'logistics_request', 'support_request', 'registration']);
 
 export function createSupabaseTelegramStore(admin: SupabaseClient): TelegramStore {
   return {
@@ -559,6 +559,7 @@ export function createSupabaseTelegramStore(admin: SupabaseClient): TelegramStor
 export function createSupabaseBusiness(admin: SupabaseClient, now = () => Date.now()) {
   return {
     async load(kind: AlertKind, recordKey: string): Promise<BusinessRecord | null> {
+      if (kind === 'registration') return null;
       if (!alertIdentity(kind, recordKey)) return null;
       if (kind === 'exchange_request') {
         const { data, error } = await admin
