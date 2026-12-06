@@ -21,6 +21,12 @@ import {
   type ExchangeSubmitIssue,
   type RmbReceiveMethod,
 } from '../lib/exchangeSubmitRequirements';
+import {
+  EXCHANGE_RECEIPT_BUCKET,
+  exchangeReceiptFileName,
+  exchangeReceiptObjectPath,
+  openExchangeReceipts,
+} from '../lib/exchangeReceipts';
 export default function UserDashboard() {
   const  [currentView, setCurrentView] = useState<string>( 'form');
 const [userKmid, setUserKmId] = useState( '');
@@ -76,6 +82,7 @@ const [nairaPhase, setNairaPhase] = useState<NairaAccountPhase>(() => {
   const [submitIssues, setSubmitIssues] = useState<ExchangeSubmitIssue[]>([]);
 
   const [myRequests, setMyRequests] = useState<any[]>([]);
+  const [receiptHrefs, setReceiptHrefs] = useState<Record<string, string>>({});
   const [loadingHistory, setLoadingHistory] = useState<boolean>(false);
 
   const exchangeRate = systemStatus.exchange_rate; 
@@ -233,6 +240,7 @@ const fetchSystemStatus = async () => {
 
     if (!error && data) {
       setMyRequests(data);
+      setReceiptHrefs(await openExchangeReceipts(supabase.storage, data.map((row: { receipts?: unknown }) => row.receipts)));
     }
 
     const { data: assignmentRows, error: assignmentError } = await supabase
@@ -271,22 +279,22 @@ const formatTime = (seconds: number) => {
     }
   };
 
-  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>, type: 'payment' | 'alipay-qr' | 'wechat-qr') => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    if (file.size < 1) {
-      e.target.value = '';
-      if (type === 'payment') {
-        setPaymentProof('');
-        setSubmitIssues((current) => [
-          { field: 'paymentProof', message: PAYMENT_PROOF_MISSING },
-          ...current.filter((issue) => issue.field !== 'paymentProof'),
-        ]);
-        const proofField = document.getElementById(EXCHANGE_SUBMIT_FIELD_ID.paymentProof);
-        if (proofField instanceof HTMLElement) proofField.focus();
-      }
-      return;
-    }
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>, type: 'payment' | 'alipay-qr' | 'wechat-qr') => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size < 1) {
+      e.target.value = '';
+      if (type === 'payment') {
+        setPaymentProof('');
+        setSubmitIssues((current) => [
+          { field: 'paymentProof', message: PAYMENT_PROOF_MISSING },
+          ...current.filter((issue) => issue.field !== 'paymentProof'),
+        ]);
+        const proofField = document.getElementById(EXCHANGE_SUBMIT_FIELD_ID.paymentProof);
+        if (proofField instanceof HTMLElement) proofField.focus();
+      }
+      return;
+    }
 
     if (type === 'payment') setUploadingPayment(true);
     else {
@@ -294,57 +302,59 @@ const formatTime = (seconds: number) => {
       setQrUploadFor(type === 'alipay-qr' ? 'alipay' : 'wechat');
     }
 
-    try {
-      const fileExt = file.name.split('.').pop();
-      const randomStr = Math.random().toString(36).substring(2);
-      const fileName = randomStr + '-' + Date.now() + '.' + fileExt;
-      const filePath = fileName;
+    try {
+      if (type === 'payment') {
+        const { data: { user } } = await supabase.auth.getUser();
+        const path = exchangeReceiptObjectPath(user?.id ?? '', 'naira', exchangeReceiptFileName(file.name));
+        if (!path) {
+          alert('Sign in to upload a payment receipt.');
+          return;
+        }
+        const { error: uploadError } = await supabase.storage
+          .from(EXCHANGE_RECEIPT_BUCKET)
+          .upload(path, file, { upsert: false });
+        if (uploadError) {
+          alert('Image upload failed: ' + uploadError.message);
+          return;
+        }
+        setPaymentProof(path);
+        setSubmitIssues((current) => current.filter((issue) => issue.field !== 'paymentProof'));
+        return;
+      }
 
-      let { error: uploadError } = await supabase.storage
-        .from('payment-receipts')
-        .upload(filePath, file);
-
-      if (uploadError) {
-        const fallbackAttempt = await supabase.storage
-          .from('receipts')
-          .upload(filePath, file);
-        uploadError = fallbackAttempt.error;
-      }
-
-      if (uploadError) {
-        console.error('Storage upload error:', uploadError);
-        alert('Image upload failed: ' + uploadError.message);
-      } else {
-        const { data: publicUrlData } = supabase.storage
-          .from('payment-receipts')
-          .getPublicUrl(filePath);
-
-        if (type === 'payment') {
-          setPaymentProof(publicUrlData.publicUrl);
-          setSubmitIssues((current) => current.filter((issue) => issue.field !== 'paymentProof'));
-        } else {
-          if (type === 'alipay-qr') {
-            setAlipayQr(publicUrlData.publicUrl);
-            setSubmitIssues((current) => current.filter((issue) => issue.field !== 'alipayQr'));
-          } else {
-            setWechatQr(publicUrlData.publicUrl);
-            setSubmitIssues((current) => current.filter((issue) => issue.field !== 'wechatQr'));
-          }
-        }
-      }
-    } catch (err: any) {
-      console.error('Upload exception:', err);
-      alert('File upload error: ' + (err?.message || 'Unknown error'));
-    } finally {
+      const fileExt = file.name.split('.').pop();
+      const fileName = Math.random().toString(36).substring(2) + '-' + Date.now() + '.' + fileExt;
+      const { error: uploadError } = await supabase.storage
+        .from('payment-receipts')
+        .upload(fileName, file);
+      if (uploadError) {
+        alert('Image upload failed: ' + uploadError.message);
+        return;
+      }
+      const { data: publicUrlData } = supabase.storage
+        .from('payment-receipts')
+        .getPublicUrl(fileName);
+      if (type === 'alipay-qr') {
+        setAlipayQr(publicUrlData.publicUrl);
+        setSubmitIssues((current) => current.filter((issue) => issue.field !== 'alipayQr'));
+      } else {
+        setWechatQr(publicUrlData.publicUrl);
+        setSubmitIssues((current) => current.filter((issue) => issue.field !== 'wechatQr'));
+      }
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Unknown error';
+      console.error('Upload exception:', err);
+      alert('File upload error: ' + message);
+    } finally {
       if (type === 'payment') setUploadingPayment(false);
       else {
         setUploadingQr(false);
         setQrUploadFor('');
       }
-    }
-  };
+    }
+  };
 
-  const handleSubmit = async (e: React.FormEvent) => {
+const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!rmbAmount) return;
 
@@ -708,12 +718,7 @@ const formatTime = (seconds: number) => {
                 {paymentProof && (
                   <div className="space-y-1">
                     <p className="text-[11px] text-emerald-600 font-bold"> Receipt image uploaded successfully!</p>
-                    <input 
-                      type="text"
-                      readOnly
-                      value={paymentProof}
-                      className="w-full p-2 bg-gray-50 border border-[#E5E7EB] rounded-lg text-[10px] text-gray-500 truncate"
-                    />
+                    
                   </div>
                 )}
               </div>
@@ -1020,16 +1025,19 @@ const formatTime = (seconds: number) => {
                   </div>
 
                   <div className="flex items-center gap-2">
-                    {req.receipts && (
-                      <a 
-                        href={req.receipts} 
-                        target="_blank" 
-                        rel="noreferrer"
-                        className="px-3 py-1.5 bg-white border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 font-bold"
-                      >
-                        View Receipt
-                      </a>
-                    )}
+                    {req.receipts && receiptHrefs[req.receipts] ? (
+                      <a
+                        href={receiptHrefs[req.receipts]}
+                        target="_blank"
+                        rel="noreferrer"
+                        data-testid="customer-naira-receipt"
+                        className="px-3 py-1.5 bg-white border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 font-bold"
+                      >
+                        View Receipt
+                      </a>
+                    ) : req.receipts ? (
+                      <span className="text-[11px] text-gray-500">Receipt link unavailable</span>
+                    ) : null}
                   </div>
                 </div>
               ))}
