@@ -19,6 +19,7 @@ import {
   FAQ_TRACK,
   logisticsAlert,
   menuKeyboard,
+  registrationAlert,
   supportAlert,
 } from './copy';
 import { createMemoryTelegramStore } from './memoryStore';
@@ -491,6 +492,49 @@ describe('telegram admin and delivery', () => {
     expect(calls).toHaveLength(1);
   });
 
+  it('sends a registration to the private admin chats and not the channel', async () => {
+    const channelId = '-1001234567890';
+    const { service, store, calls, records } = harness({
+      config: testConfig({ TELEGRAM_ADMIN_CHAT_IDS: '10001,10002', TELEGRAM_CHANNEL_ID: channelId }),
+    });
+    records.set('exchange_request:KMX-123456', {
+      kind: 'exchange_request',
+      recordKey: 'KMX-123456',
+      status: 'pending',
+      freightType: null,
+    });
+    await store.enqueueAlert({
+      dedupeKey: 'registration:KM-A2B3',
+      kind: 'registration',
+      recordKey: 'KM-A2B3',
+      now: 1,
+      notBefore: null,
+    });
+    await store.enqueueAlert({
+      dedupeKey: 'exchange:KMX-123456',
+      kind: 'exchange_request',
+      recordKey: 'KMX-123456',
+      now: 2,
+      notBefore: null,
+    });
+    const response = await service.worker(worker());
+    expect(response.status).toBe(200);
+    expect(calls.map((call) => call.chatId)).toEqual(['10001', '10002', '10001', '10002']);
+    expect(calls.some((call) => call.chatId === channelId)).toBe(false);
+    const registration = calls.filter((call) => call.text.includes('Type: registration'));
+    const exchange = calls.filter((call) => call.text.includes('Type: exchange'));
+    expect(registration).toHaveLength(2);
+    expect(exchange).toHaveLength(2);
+    expect(registration[0].text).toContain('Ref: KM-A2B3');
+    expect(registration[0].text).toContain('Status: verified');
+    expect(registration[0].text).toContain('https://koolmovez.com/admin/registrations');
+    expect(registration[0].text).not.toContain('@');
+    expect(registration[0].text).not.toContain('startapp');
+    expect(exchange[0].text).toContain('Ref: KMX-123456');
+    expect(exchange[0].text).toContain('https://koolmovez.com/admin');
+    expect(exchange[0].text).not.toContain('/admin/registrations');
+  });
+
   it('retries a rate limit, does not retry an unconfirmed send, and skips chats already delivered', async () => {
     const seen = new Map<string, number>();
     const { service, records, calls, setNow, now } = harness({
@@ -953,6 +997,7 @@ describe('approved copy and source boundaries', () => {
       exchangeAlert('https://koolmovez.com', 'EX-1', 'pending'),
       supportAlert('https://koolmovez.com', 'SUP-1', 'open'),
       logisticsAlert('https://koolmovez.com', 'LG-1', 'pending_packing', 'air'),
+      registrationAlert('https://koolmovez.com', 'KM-A2B3'),
     ];
     for (const text of others) {
       expect(text).not.toMatch(/startapp/i);

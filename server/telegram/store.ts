@@ -1,4 +1,4 @@
-export type AlertKind = 'exchange_request' | 'logistics_request' | 'support_request';
+export type AlertKind = 'exchange_request' | 'logistics_request' | 'support_request' | 'registration';
 
 export type DeliveryStatus =
   | 'stored'

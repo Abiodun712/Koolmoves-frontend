@@ -32,6 +32,7 @@ import {
 import { rmbReceivingSearchText } from '../lib/rmbReceivingDetails';
 import { supabase } from '../lib/supabaseClient';
 import { telegramAdmin } from '../lib/telegramAdminClient';
+import { AdminInsightLinks } from './AdminInsightLinks';
 import { RmbReceivingDetails, RmbReceivingQrLink } from './RmbReceivingDetails';
 
 type ExchangeRequestRow = Record<string, unknown>;
@@ -441,6 +442,7 @@ export default function AdminDashboard() {
           <Link to="/admin/telegram" className="bg-emerald-800/65 hover:bg-emerald-700 text-emerald-100 px-4 py-2 rounded-xl text-xs font-semibold transition-all border border-emerald-500/30 shadow">
             Telegram
           </Link>
+          <AdminInsightLinks />
           <button type="button" onClick={() => void fetchAdminData()} className="bg-purple-800/65 hover:bg-purple-700 text-cyan-200 px-4 py-2 rounded-xl text-xs font-semibold transition-all border border-purple-500/30 shadow">
             Refresh Data
           </button>
